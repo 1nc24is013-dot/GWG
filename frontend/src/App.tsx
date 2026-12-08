@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
@@ -97,6 +98,7 @@ export const App: React.FC = () => {
           <AppContent />
         </AuthProvider>
       </ThemeProvider>
+      <Analytics />
     </Router>
   );
 };

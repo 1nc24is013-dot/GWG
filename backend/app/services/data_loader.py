@@ -237,7 +237,7 @@ def init_database(db: Session, base_dir: str):
             
             # Map column indices
             col_idx = {
-                "college_name": -1, "district": -1, "location": -1, "kcet_code": -1,
+                "college_name": -1, "district": -1, "location": -1, "website": -1, "kcet_code": -1,
                 "branch_code": -1, "branch_name": -1, "intake": -1,
                 "govt_seats": -1, "comedk_seats": -1, "mgmt_seats": -1, "snq_seats": -1,
                 "govt_fee": -1, "private_fee": -1, "snq_fee": -1
@@ -247,6 +247,7 @@ def init_database(db: Session, base_dir: str):
                 if "college" in h and "name" in h: col_idx["college_name"] = idx
                 elif "district" in h: col_idx["district"] = idx
                 elif "location" in h: col_idx["location"] = idx
+                elif "website" in h and "note" not in h: col_idx["website"] = idx
                 elif "kcet" in h and "code" in h: col_idx["kcet_code"] = idx
                 elif "branch" in h and "code" in h: col_idx["branch_code"] = idx
                 elif "branch" in h and ("name" in h or h == "branch"): col_idx["branch_name"] = idx
@@ -279,6 +280,8 @@ def init_database(db: Session, base_dir: str):
                 if not district or district == "N/A":
                     district = detect_district(college_name)
                 location = " ".join(str(get_val("location")).split())
+                raw_website = str(get_val("website")).strip()
+                website = raw_website if raw_website and raw_website.lower() not in {"n/a", "na", "none", "-", "not available"} else None
 
                 # Find or create college
                 if kcet_code not in colleges_cache:
@@ -289,14 +292,18 @@ def init_database(db: Session, base_dir: str):
                             official_name=college_name,
                             district=district,
                             address=location or None,
+                            official_website=website,
                             college_type="Government" if "Govt" in college_name or "Government" in college_name else "Private / Autonomous",
                             affiliation="VTU",
                             verification_status="VERIFIED"
                         )
                         db.add(college)
                         db.flush()
-                    elif location and not college.address:
-                        college.address = location
+                    else:
+                        if location and not college.address:
+                            college.address = location
+                        if website and not college.official_website:
+                            college.official_website = website
                     colleges_cache[kcet_code] = college
                 else:
                     college = colleges_cache[kcet_code]
@@ -304,6 +311,8 @@ def init_database(db: Session, base_dir: str):
                         college.district = district
                     if location and not college.address:
                         college.address = location
+                    if website and not college.official_website:
+                        college.official_website = website
 
                 # Branch
                 branch_code = str(get_val("branch_code")).strip()

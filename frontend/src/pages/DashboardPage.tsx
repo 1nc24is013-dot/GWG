@@ -19,11 +19,14 @@ import {
   Cpu,
   Compass,
   Check,
-  LogIn
+  LogIn,
+  Globe,
+  ExternalLink
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../i18n/useTranslation';
+import { getSafeWebsiteUrl } from '../utils/url';
 import {
   StudentProfile,
   SavedCollegeItem,
@@ -993,6 +996,20 @@ export const DashboardPage: React.FC = () => {
                                     <Compass className="w-3.5 h-3.5" />
                                     <span>{t.nav.collegeExplorer}</span>
                                   </Link>
+
+                                  {getSafeWebsiteUrl(rec.official_website) && (
+                                    <a
+                                      href={getSafeWebsiteUrl(rec.official_website) || '#'}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title={`${t.explorer.visitWebsite}: ${getSafeWebsiteUrl(rec.official_website)}`}
+                                      className="px-3 py-1.5 rounded-xl font-bold inline-flex items-center gap-1.5 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 hover:border-emerald-400 transition-colors"
+                                    >
+                                      <Globe className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{t.explorer.officialWebsite}</span>
+                                      <ExternalLink className="w-3 h-3 shrink-0 opacity-80" />
+                                    </a>
+                                  )}
                                 </div>
                               </div>
                             </div>

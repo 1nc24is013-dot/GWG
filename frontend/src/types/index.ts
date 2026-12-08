@@ -29,6 +29,7 @@ export interface RecommendationItem {
   college_code: string;
   college_name: string;
   district: string;
+  official_website?: string | null;
   branch_id: number;
   branch_code: string;
   branch_name: string;
@@ -145,6 +146,7 @@ export interface SavedCollegeItem {
   college_code: string;
   college_name: string;
   district: string;
+  official_website?: string | null;
   branch_id: number;
   branch_code: string;
   branch_name: string;
@@ -183,6 +185,7 @@ export interface AIRecommendationCard {
   college_code: string;
   college_name: string;
   district: string;
+  official_website?: string | null;
   college_type: string;
   branch_id: number;
   branch_code: string;

@@ -15,6 +15,7 @@ import {
 import { api } from '../services/api';
 import { useTranslation } from '../i18n/useTranslation';
 import { CollegeListItem, CollegeDetailResponse } from '../types';
+import { getSafeWebsiteUrl } from '../utils/url';
 
 export const CollegeExplorerPage: React.FC = () => {
   const { t, translateDistrict, translateCollegeType, translateBranch } = useTranslation();
@@ -111,14 +112,6 @@ export const CollegeExplorerPage: React.FC = () => {
         ? `${officialName}, ${address.trim()}`
         : `${officialName}, ${dist || ''}, Karnataka`;
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-  };
-
-  const getSafeWebsiteUrl = (rawUrl?: string | null): string | null => {
-    const trimmed = (rawUrl || '').trim();
-    if (!trimmed) return null;
-    if (/^https?:\/\//i.test(trimmed)) return trimmed;
-    if (/^javascript:/i.test(trimmed) || /^data:/i.test(trimmed)) return null;
-    return `https://${trimmed}`;
   };
 
   const totalPages = Math.ceil(total / limit);

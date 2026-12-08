@@ -83,6 +83,7 @@ class RecommendationItemResponse(BaseModel):
     college_code: str
     college_name: str
     district: str
+    official_website: Optional[str] = None
     branch_id: int
     branch_code: str
     branch_name: str
@@ -163,6 +164,7 @@ class SavedCollegeItem(BaseModel):
     college_code: str
     college_name: str
     district: str
+    official_website: Optional[str] = None
     branch_id: int
     branch_code: str
     branch_name: str
@@ -213,6 +215,7 @@ class AIRecommendationCard(BaseModel):
     college_code: str
     college_name: str
     district: str
+    official_website: Optional[str] = None
     college_type: str
     branch_id: int
     branch_code: str

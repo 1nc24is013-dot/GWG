@@ -11,12 +11,15 @@ import {
   Scale,
   ShieldCheck,
   TrendingUp,
-  Check
+  Check,
+  Globe,
+  ExternalLink
 } from 'lucide-react';
 import { RecommendationItem } from '../types';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../i18n/useTranslation';
+import { getSafeWebsiteUrl } from '../utils/url';
 
 interface CollegeCardProps {
   item: RecommendationItem;
@@ -75,6 +78,7 @@ export const CollegeCard: React.FC<CollegeCardProps> = ({
   // Rank safety calculations
   const rankBuffer = Math.round(item.historical_cutoff_rank - item.student_rank);
   const isSafe = rankBuffer >= 0;
+  const websiteUrl = getSafeWebsiteUrl(item.official_website);
 
   return (
     <div className="glass-card rounded-2xl bg-slate-900/75 backdrop-blur-xl border border-slate-800/90 hover:border-cyan-500/40 hover:shadow-[0_16px_40px_rgba(6,182,212,0.15)] transition-all duration-300 overflow-hidden flex flex-col group">
@@ -117,9 +121,25 @@ export const CollegeCard: React.FC<CollegeCardProps> = ({
               {item.college_name}
             </h3>
 
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-1">
-              <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-              <span>{translateDistrict(item.district)}, {t.collegeCard.karnataka}</span>
+            <div className="flex items-center gap-3 flex-wrap text-xs text-slate-400 mt-1">
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span>{translateDistrict(item.district)}, {t.collegeCard.karnataka}</span>
+              </span>
+              {websiteUrl && (
+                <a
+                  href={websiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`${t.explorer.visitWebsite}: ${websiteUrl}`}
+                  aria-label={`${t.explorer.visitWebsite}: ${item.college_name}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 hover:border-emerald-400 transition-colors"
+                >
+                  <Globe className="w-3 h-3 shrink-0" />
+                  <span>{t.explorer.officialWebsite}</span>
+                  <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                </a>
+              )}
             </div>
           </div>
         </div>

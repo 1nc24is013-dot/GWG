@@ -1,21 +1,22 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../i18n/useTranslation';
 import {
   GraduationCap,
   Menu,
   X,
-  User as UserIcon,
   LogOut,
   Sparkles,
   Compass,
   BarChart3,
   ShieldCheck,
-  Globe
 } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 
 export const Navbar: React.FC = () => {
-  const { user, logout, language, setLanguage } = useAuth();
+  const { user, logout } = useAuth();
+  const { t, language, setLanguage } = useTranslation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -28,107 +29,131 @@ export const Navbar: React.FC = () => {
   const isActive = (path: string) => location.pathname === path;
 
   return (
-    <nav className="sticky top-0 z-50 glass-panel border-b border-slate-200/80 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16">
+    <nav className="sticky top-0 z-50 bg-slate-950/80 backdrop-blur-xl border-b border-slate-800/80 shadow-lg">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="flex justify-between h-16 items-center gap-3">
           {/* Logo & Brand */}
-          <div className="flex items-center">
-            <Link to="/" className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-teal-500 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-                <GraduationCap className="w-6 h-6" />
+          <div className="flex items-center gap-3 2xl:gap-5 shrink-0">
+            <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+              <div className="relative">
+                <div className="w-9 h-9 xl:w-10 xl:h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-teal-400 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 group-hover:shadow-blue-500/40 transition-all duration-300">
+                  <GraduationCap className="w-5 h-5 xl:w-6 xl:h-6" />
+                </div>
+                <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 border-2 border-slate-950 rounded-full"></div>
               </div>
               <div className="flex flex-col">
-                <span className="text-xl font-bold tracking-tight text-slate-900 group-hover:text-blue-700 transition-colors">
-                  Grow With Gyan
-                </span>
-                <span className="text-[10px] font-semibold text-teal-700 tracking-wider uppercase -mt-1">
-                  KCET Karnataka Guidance
+                <div className="flex items-center gap-1.5">
+                  <span className="text-base xl:text-lg font-black tracking-tight text-white group-hover:text-cyan-300 transition-colors whitespace-nowrap">
+                    {t.common.appName}
+                  </span>
+                  <span className="hidden 2xl:inline-block text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-sm bg-gradient-to-r from-amber-500/20 to-red-500/20 text-amber-300 border border-amber-500/30">
+                    {t.common.karnataka}
+                  </span>
+                </div>
+                <span className="hidden 2xl:block text-[10px] font-medium text-slate-400 tracking-wider">
+                  {t.nav.subtitle}
                 </span>
               </div>
             </Link>
 
             {/* Desktop Navigation Links */}
-            <div className="hidden md:flex ml-10 space-x-1">
+            <div className="hidden lg:flex items-center gap-1 flex-nowrap">
               <Link
                 to="/"
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  isActive('/') ? 'text-blue-700 bg-blue-50 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                className={`px-2 xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold tracking-wide transition-all whitespace-nowrap ${
+                  isActive('/')
+                    ? 'text-cyan-400 bg-cyan-950/40 border border-cyan-800/60 shadow-xs'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/60'
                 }`}
               >
-                {language === 'kn' ? 'ಮುಖಪುಟ' : 'Home'}
+                {t.nav.home}
               </Link>
               <Link
                 to="/predict"
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                  isActive('/predict') ? 'text-blue-700 bg-blue-50 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                className={`px-2 xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold tracking-wide transition-all flex items-center gap-1 whitespace-nowrap ${
+                  isActive('/predict')
+                    ? 'text-amber-400 bg-amber-950/40 border border-amber-800/60 shadow-xs'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/60'
                 }`}
               >
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                {language === 'kn' ? 'ಕಾಲೇಜು ಭವಿಷ್ಯ' : 'Predict Colleges'}
+                <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse shrink-0" />
+                <span>{t.nav.predictColleges}</span>
               </Link>
               <Link
                 to="/colleges"
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                  isActive('/colleges') ? 'text-blue-700 bg-blue-50 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                className={`px-2 xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold tracking-wide transition-all flex items-center gap-1 whitespace-nowrap ${
+                  isActive('/colleges')
+                    ? 'text-cyan-400 bg-cyan-950/40 border border-cyan-800/60 shadow-xs'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/60'
                 }`}
               >
-                <Compass className="w-4 h-4" />
-                {language === 'kn' ? 'ಕಾಲೇಜು ಅನ್ವೇಷಕ' : 'College Explorer'}
+                <Compass className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                <span>{t.nav.collegeExplorer}</span>
               </Link>
               <Link
                 to="/compare"
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1.5 ${
-                  isActive('/compare') ? 'text-blue-700 bg-blue-50 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                className={`px-2 xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold tracking-wide transition-all flex items-center gap-1 whitespace-nowrap ${
+                  isActive('/compare')
+                    ? 'text-indigo-400 bg-indigo-950/40 border border-indigo-800/60 shadow-xs'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/60'
                 }`}
               >
-                <BarChart3 className="w-4 h-4" />
-                {language === 'kn' ? 'ಹೋಲಿಕೆ' : 'Compare'}
+                <BarChart3 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span>{t.nav.compare}</span>
               </Link>
-              {user && (
-                <Link
-                  to="/dashboard"
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/dashboard') ? 'text-blue-700 bg-blue-50 font-semibold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  }`}
-                >
-                  {language === 'kn' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'}
-                </Link>
-              )}
+              <Link
+                to="/dashboard"
+                className={`px-2 xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold tracking-wide transition-all whitespace-nowrap ${
+                  isActive('/dashboard')
+                    ? 'text-blue-400 bg-blue-950/40 border border-blue-800/60 shadow-xs'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-900/60'
+                }`}
+              >
+                {t.nav.dashboard}
+              </Link>
               {user?.role === 'admin' && (
                 <Link
                   to="/admin/import"
-                  className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 ${
-                    isActive('/admin/import') ? 'text-blue-700 bg-blue-50 font-semibold' : 'text-purple-600 hover:text-purple-800 hover:bg-purple-50'
+                  className={`px-2 xl:px-2.5 py-1.5 rounded-lg text-[11px] xl:text-xs font-semibold tracking-wide transition-all flex items-center gap-1 whitespace-nowrap ${
+                    isActive('/admin/import')
+                      ? 'text-purple-400 bg-purple-950/40 border border-purple-800/60'
+                      : 'text-purple-300 hover:text-white hover:bg-purple-950/30'
                   }`}
                 >
-                  <ShieldCheck className="w-4 h-4 text-purple-600" />
-                  Admin
+                  <ShieldCheck className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span>{t.nav.adminHub}</span>
                 </Link>
               )}
             </div>
           </div>
 
-          {/* Right Action Controls */}
-          <div className="hidden md:flex items-center space-x-3">
-            {/* Language Switcher */}
-            <div className="flex items-center border border-slate-200 rounded-lg p-0.5 bg-slate-50">
+          {/* Right Controls */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <ThemeToggle />
+
+            {/* Bilingual Switcher */}
+            <div className="flex items-center bg-slate-900/90 border border-slate-800 p-0.5 rounded-xl shadow-inner">
               <button
+                type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
-                  language === 'en' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
+                  language === 'en'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
-                title="Switch to English"
               >
-                English
+                {t.common.english}
               </button>
               <button
+                type="button"
                 onClick={() => setLanguage('kn')}
-                className={`px-2 py-1 text-xs font-semibold rounded-md transition-all ${
-                  language === 'kn' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all ${
+                  language === 'kn'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
-                title="ಕನ್ನಡಕ್ಕೆ ಬದಲಾಯಿಸಿ"
               >
-                ಕನ್ನಡ
+                {t.common.kannada}
               </button>
             </div>
 
@@ -136,147 +161,161 @@ export const Navbar: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <Link
                   to="/profile"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-sm font-medium text-slate-700 transition-colors"
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-semibold text-slate-200 transition-colors"
                 >
-                  <UserIcon className="w-4 h-4 text-blue-600" />
-                  <span className="max-w-[120px] truncate">{user.full_name}</span>
+                  <div className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-[10px]">
+                    {user.full_name.charAt(0).toUpperCase()}
+                  </div>
+                  <span className="max-w-[110px] truncate">{user.full_name}</span>
                 </Link>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
-                  title="Logout"
+                  className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-950/20 border border-transparent hover:border-rose-900/40 transition-colors"
+                  title={t.nav.logout}
+                  aria-label={t.nav.logout}
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-2.5">
                 <Link
                   to="/login"
-                  className="px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:text-blue-700 hover:bg-slate-50 rounded-lg transition-colors"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-slate-300 hover:text-white transition-colors whitespace-nowrap"
                 >
-                  {language === 'kn' ? 'ಲಾಗಿನ್' : 'Log In'}
+                  {t.nav.logIn}
                 </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-1.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs hover:shadow-md transition-all"
+                  className="px-4 py-1.5 text-xs font-bold text-white gradient-btn rounded-xl shadow-md whitespace-nowrap"
                 >
-                  {language === 'kn' ? 'ನೋಂದಣಿ' : 'Sign Up'}
+                  {t.nav.getStarted}
                 </Link>
               </div>
             )}
           </div>
 
-          {/* Mobile menu button */}
-          <div className="flex items-center md:hidden">
+          {/* Mobile menu hamburger */}
+          <div className="flex items-center lg:hidden">
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-hidden"
+              className="p-2 rounded-xl text-slate-400 hover:text-white bg-slate-900 border border-slate-800"
+              aria-label="Menu"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Mobile menu dropdown */}
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-5 space-y-2">
+        <div className="lg:hidden border-b border-slate-800 bg-slate-950 px-4 pt-3 pb-6 space-y-2">
           <Link
             to="/"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-md text-base font-medium text-slate-800 hover:bg-slate-100"
+            className="block px-3 py-2 rounded-xl text-sm font-medium text-slate-200 hover:bg-slate-900"
           >
-            {language === 'kn' ? 'ಮುಖಪುಟ' : 'Home'}
+            {t.nav.home}
           </Link>
           <Link
             to="/predict"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-md text-base font-medium text-blue-700 font-semibold hover:bg-blue-50"
+            className="block px-3 py-2 rounded-xl text-sm font-bold text-amber-400 bg-amber-950/20 border border-amber-800/40"
           >
-            {language === 'kn' ? 'ಕಾಲೇಜು ಭವಿಷ್ಯ' : 'Predict Colleges'}
+            {t.nav.predictColleges}
           </Link>
           <Link
             to="/colleges"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-md text-base font-medium text-slate-800 hover:bg-slate-100"
+            className="block px-3 py-2 rounded-xl text-sm font-medium text-slate-200 hover:bg-slate-900"
           >
-            {language === 'kn' ? 'ಕಾಲೇಜು ಅನ್ವೇಷಕ' : 'College Explorer'}
+            {t.nav.collegeExplorer}
           </Link>
           <Link
             to="/compare"
             onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-md text-base font-medium text-slate-800 hover:bg-slate-100"
+            className="block px-3 py-2 rounded-xl text-sm font-medium text-slate-200 hover:bg-slate-900"
           >
-            {language === 'kn' ? 'ಹೋಲಿಕೆ' : 'Compare Colleges'}
+            {t.nav.compareColleges}
           </Link>
-          {user && (
-            <Link
-              to="/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-md text-base font-medium text-slate-800 hover:bg-slate-100"
-            >
-              {language === 'kn' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'}
-            </Link>
-          )}
+          <Link
+            to="/dashboard"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block px-3 py-2 rounded-xl text-sm font-medium text-slate-200 hover:bg-slate-900"
+          >
+            {t.nav.dashboard}
+          </Link>
           {user && (
             <Link
               to="/profile"
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-md text-base font-medium text-slate-800 hover:bg-slate-100"
+              className="block px-3 py-2 rounded-xl text-sm font-medium text-slate-200 hover:bg-slate-900"
             >
-              {language === 'kn' ? 'ನನ್ನ ಪ್ರೊಫೈಲ್' : 'My Profile'}
+              {t.nav.profile}
             </Link>
           )}
           {user?.role === 'admin' && (
             <Link
               to="/admin/import"
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-md text-base font-medium text-purple-700 hover:bg-purple-50"
+              className="block px-3 py-2 rounded-xl text-sm font-medium text-purple-300 hover:bg-slate-900"
             >
-              Admin Ingestion
+              {t.nav.adminHub}
             </Link>
           )}
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-            <div className="flex gap-2">
-              <button
-                onClick={() => setLanguage('en')}
-                className={`px-3 py-1 text-xs font-bold rounded-sm ${language === 'en' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-700'}`}
-              >
-                English
-              </button>
-              <button
-                onClick={() => setLanguage('kn')}
-                className={`px-3 py-1 text-xs font-bold rounded-sm ${language === 'kn' ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-700'}`}
-              >
-                ಕನ್ನಡ
-              </button>
+          <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <ThemeToggle />
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setLanguage('en')}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg ${
+                    language === 'en' ? 'bg-blue-600 text-white' : 'bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  {t.common.enShort}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLanguage('kn')}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-lg ${
+                    language === 'kn' ? 'bg-blue-600 text-white' : 'bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  {t.common.knShort}
+                </button>
+              </div>
             </div>
 
             {user ? (
               <button
+                type="button"
                 onClick={handleLogout}
-                className="text-sm font-medium text-red-600 hover:text-red-700 flex items-center gap-1"
+                className="text-xs font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1"
               >
                 <LogOut className="w-4 h-4" />
-                Logout
+                <span>{t.nav.logout}</span>
               </button>
             ) : (
               <div className="flex gap-2">
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-sm font-medium px-3 py-1 border border-slate-300 rounded-lg"
+                  className="text-xs font-medium px-3 py-1.5 border border-slate-700 text-slate-200 rounded-lg"
                 >
-                  Login
+                  {t.nav.logIn}
                 </Link>
                 <Link
                   to="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-sm font-medium px-3 py-1 bg-blue-700 text-white rounded-lg"
+                  className="text-xs font-bold px-3 py-1.5 gradient-btn text-white rounded-lg"
                 >
-                  Sign Up
+                  {t.nav.signUp}
                 </Link>
               </div>
             )}

@@ -83,8 +83,10 @@ export interface CollegeListItem {
   college_code: string;
   official_name: string;
   district: string;
+  address?: string | null;
   college_type: string;
   affiliation: string;
+  official_website?: string | null;
   nirf_rank?: number | null;
   branches_count: number;
   min_govt_fee: number;
@@ -156,5 +158,66 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   message: string;
   intent?: string;
+  source_mode?: 'database' | 'hybrid' | 'general_ai';
   created_at?: string;
+}
+
+export interface AIRecommendRequestPayload {
+  prompt: string;
+  district: string;
+  quota_type: string;
+  category: string;
+  kcet_rank: number | null;
+  comedk_rank: number | null;
+  jee_rank: number | null;
+  use_max_fee: boolean;
+  max_fee: number;
+  top_n: number;
+  language: 'en' | 'kn';
+}
+
+export interface AIRecommendationCard {
+  rank_order: number;
+  program_id: string;
+  college_id: number;
+  college_code: string;
+  college_name: string;
+  district: string;
+  college_type: string;
+  branch_id: number;
+  branch_code: string;
+  branch_name: string;
+  normalized_branch_name: string;
+  tuition_fee: number;
+  snq_fee?: number | null;
+  private_fee?: number | null;
+  total_annual_fee: number;
+  quota_seats: number;
+  snq_seats: number;
+  closing_rank?: number | null;
+  category_used: string;
+  fit_score: number;
+  confidence_label: string;
+  explanation: string;
+  data_source: string;
+}
+
+export interface AIRecommendResponse {
+  total_matched: number;
+  returned_count: number;
+  detected_branches: string[];
+  prefer_low_fee: boolean;
+  prefer_snq: boolean;
+  applied_filters: {
+    district?: string;
+    quota_type?: string;
+    max_fee_inr?: number | null;
+    category?: string;
+    ranks?: Record<string, number>;
+    candidate_count?: number;
+  };
+  summary: string;
+  model_used: string;
+  groq_pydantic_validated: boolean;
+  recommendations: AIRecommendationCard[];
 }

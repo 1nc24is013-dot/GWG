@@ -1,4 +1,23 @@
-const API_BASE = '/api';
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
+const API_BASE = rawApiBase
+  ? rawApiBase.endsWith('/api')
+    ? rawApiBase
+    : `${rawApiBase}/api`
+  : '/api';
+
+async function parseErrorDetail(res: Response, fallback: string): Promise<string> {
+  try {
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const err = await res.json();
+      return err?.detail || fallback;
+    }
+    const text = await res.text();
+    return text.trim().slice(0, 200) || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export function getAuthHeader(): Record<string, string> {
   const token = localStorage.getItem('token');
@@ -14,8 +33,7 @@ export const api = {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || 'Registration failed');
+      throw new Error(await parseErrorDetail(res, 'Registration failed'));
     }
     return res.json();
   },
@@ -27,8 +45,7 @@ export const api = {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || 'Login failed');
+      throw new Error(await parseErrorDetail(res, 'Login failed'));
     }
     return res.json();
   },
@@ -60,8 +77,7 @@ export const api = {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || 'Failed to update profile');
+      throw new Error(await parseErrorDetail(res, 'Failed to update profile'));
     }
     return res.json();
   },
@@ -77,8 +93,22 @@ export const api = {
       body: JSON.stringify(data),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || 'Prediction failed');
+      throw new Error(await parseErrorDetail(res, 'Prediction failed'));
+    }
+    return res.json();
+  },
+
+  async aiRecommend(data: any) {
+    const res = await fetch(`${API_BASE}/recommendations/ai-recommend`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeader(),
+      },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorDetail(res, 'AI recommendation failed'));
     }
     return res.json();
   },
@@ -150,14 +180,14 @@ export const api = {
   },
 
   // Chatbot
-  async sendChatMessage(message: string, conversationId = 'default') {
+  async sendChatMessage(message: string, conversationId = 'default', language: 'en' | 'kn' = 'en') {
     const res = await fetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...getAuthHeader(),
       },
-      body: JSON.stringify({ message, conversation_id: conversationId }),
+      body: JSON.stringify({ message, conversation_id: conversationId, language }),
     });
     if (!res.ok) throw new Error('Chatbot request failed');
     return res.json();
@@ -215,8 +245,7 @@ export const api = {
       body: formData,
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.detail || 'Upload failed');
+      throw new Error(await parseErrorDetail(res, 'Upload failed'));
     }
     return res.json();
   }

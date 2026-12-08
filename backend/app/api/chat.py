@@ -18,11 +18,13 @@ def send_chat_message(
 ):
     user_id = current_user.id if current_user else None
 
-    # Get grounded response
+    # Get grounded / hybrid response
     response = ChatbotService.answer_query(
         db=db,
         message=req.message,
-        user_id=user_id
+        user_id=user_id,
+        language=req.language,
+        conversation_id=req.conversation_id or "default"
     )
 
     # If logged in, store conversation

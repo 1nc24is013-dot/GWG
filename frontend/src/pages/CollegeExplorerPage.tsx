@@ -1,36 +1,39 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Search,
-  Filter,
   Compass,
-  Building2,
   MapPin,
+  ExternalLink,
   Award,
   ChevronRight,
-  ExternalLink,
   X,
-  Scale,
-  Bookmark
+  ShieldCheck,
+  Table,
+  Globe
 } from 'lucide-react';
 import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../i18n/useTranslation';
 import { CollegeListItem, CollegeDetailResponse } from '../types';
 
 export const CollegeExplorerPage: React.FC = () => {
-  const { user } = useAuth();
+  const { t, translateDistrict, translateCollegeType, translateBranch } = useTranslation();
 
   const [colleges, setColleges] = useState<CollegeListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [limit] = useState(12);
+  const [limit, setLimit] = useState(12);
   const [loading, setLoading] = useState(true);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
+
   // Filters
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [district, setDistrict] = useState('All');
   const [collegeType, setCollegeType] = useState('All');
-  const [sortBy, setSortBy] = useState('college_code');
-  const [order, setOrder] = useState('asc');
+  const [sortBy] = useState('college_code');
+  const [order] = useState('asc');
 
   // Metadata
   const [districts, setDistricts] = useState<string[]>([]);
@@ -44,11 +47,18 @@ export const CollegeExplorerPage: React.FC = () => {
     api.getDistricts().then(setDistricts).catch(console.error);
   }, []);
 
-  const fetchColleges = async () => {
+  useEffect(() => {
+    const paramSearch = searchParams.get('search') || '';
+    setSearch(paramSearch);
+    setPage(1);
+  }, [searchParams]);
+
+  const fetchColleges = useCallback(async (searchOverride?: string) => {
     setLoading(true);
     try {
+      const activeSearch = searchOverride !== undefined ? searchOverride : search;
       const data = await api.getColleges({
-        search,
+        search: activeSearch,
         district: district === 'All' ? '' : district,
         college_type: collegeType === 'All' ? '' : collegeType,
         sort_by: sortBy,
@@ -63,16 +73,21 @@ export const CollegeExplorerPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, district, collegeType, sortBy, order, page, limit]);
 
   useEffect(() => {
     fetchColleges();
-  }, [page, district, collegeType, sortBy, order]);
+  }, [fetchColleges]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
-    fetchColleges();
+    if (search.trim()) {
+      setSearchParams({ search: search.trim() });
+    } else {
+      setSearchParams({});
+    }
+    fetchColleges(search);
   };
 
   const handleViewDetails = async (id: number) => {
@@ -90,299 +105,439 @@ export const CollegeExplorerPage: React.FC = () => {
 
   const formatCurrency = (val: number) => '₹' + Math.round(val).toLocaleString('en-IN');
 
+  const getGoogleMapsUrl = (officialName: string, address?: string | null, dist?: string) => {
+    const query =
+      address && address.trim()
+        ? `${officialName}, ${address.trim()}`
+        : `${officialName}, ${dist || ''}, Karnataka`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  };
+
+  const getSafeWebsiteUrl = (rawUrl?: string | null): string | null => {
+    const trimmed = (rawUrl || '').trim();
+    if (!trimmed) return null;
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (/^javascript:/i.test(trimmed) || /^data:/i.test(trimmed)) return null;
+    return `https://${trimmed}`;
+  };
+
   const totalPages = Math.ceil(total / limit);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
-          <Compass className="w-7 h-7 text-blue-700" />
-          <span>Karnataka Engineering College Explorer</span>
-        </h1>
-        <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-          Search and browse verified engineering colleges across Karnataka with real KEA cutoff ranks, government seat matrixes, and approved fee structures.
-        </p>
-      </div>
+    <div className="min-h-screen bg-[#080d1a] text-slate-100 py-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="glow-orb-blue top-10 left-10 opacity-50"></div>
+      <div className="glow-orb-teal top-1/2 right-10 opacity-40"></div>
 
-      {/* Filters Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs mb-8">
-        <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-          {/* Search Box */}
-          <div className="lg:col-span-2 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by college name, code (e.g. E001) or location..."
-              className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-xs"
-            />
+      <div className="max-w-7xl mx-auto relative z-10">
+        {/* Header */}
+        <div className="mb-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300 text-xs font-bold tracking-wide mb-2">
+            <Compass className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{t.explorer.badge}</span>
           </div>
+          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+            {t.explorer.title}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-400 mt-2 max-w-2xl leading-relaxed">
+            {t.explorer.subtitle}
+          </p>
+        </div>
 
-          {/* District Filter */}
-          <div>
-            <select
-              value={district}
-              onChange={(e) => {
-                setDistrict(e.target.value);
-                setPage(1);
-              }}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-xs bg-white text-slate-700"
-            >
-              <option value="All">All Karnataka Districts</option>
-              {districts.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
+        {/* Filters Bar */}
+        <div className="glass-card rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5 shadow-xl mb-8">
+          <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 text-xs">
+            {/* Search Box */}
+            <div className="lg:col-span-2 relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.explorer.searchPlaceholder}
+                className="glass-input w-full pl-10 pr-4 py-3 rounded-xl font-medium text-white placeholder-slate-500 text-xs"
+              />
+            </div>
 
-          {/* College Type */}
-          <div>
-            <select
-              value={collegeType}
-              onChange={(e) => {
-                setCollegeType(e.target.value);
-                setPage(1);
-              }}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-xs bg-white text-slate-700"
-            >
-              <option value="All">All College Types</option>
-              <option value="Government">Government Colleges</option>
-              <option value="Autonomous">Autonomous Colleges</option>
-              <option value="Private">Private / Affiliated</option>
-            </select>
-          </div>
+            {/* District Filter */}
+            <div>
+              <select
+                value={district}
+                onChange={(e) => {
+                  setDistrict(e.target.value);
+                  setPage(1);
+                }}
+                className="glass-input w-full px-3.5 py-3 rounded-xl font-medium text-white bg-slate-900 text-xs"
+              >
+                <option value="All" className="bg-slate-900 text-white">{t.explorer.allDistricts}</option>
+                {districts.map((d) => (
+                  <option key={d} value={d} className="bg-slate-900 text-white">
+                    {translateDistrict(d)}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          {/* Sort Control */}
-          <div className="flex gap-1.5">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-xs bg-white text-slate-700"
-            >
-              <option value="college_code">College Code</option>
-              <option value="name">College Name</option>
-              <option value="nirf">NIRF Ranking</option>
-            </select>
+            {/* College Type */}
+            <div>
+              <select
+                value={collegeType}
+                onChange={(e) => {
+                  setCollegeType(e.target.value);
+                  setPage(1);
+                }}
+                className="glass-input w-full px-3.5 py-3 rounded-xl font-medium text-white bg-slate-900 text-xs"
+              >
+                <option value="All" className="bg-slate-900 text-white">{t.explorer.allTypes}</option>
+                <option value="Government" className="bg-slate-900 text-white">{t.explorer.govtColleges}</option>
+                <option value="Private / Autonomous" className="bg-slate-900 text-white">{t.explorer.autonomousInstitutions}</option>
+                <option value="Private / VTU" className="bg-slate-900 text-white">{t.explorer.privateVtu}</option>
+              </select>
+            </div>
 
+            {/* Search Button */}
+            <div>
+              <button
+                type="submit"
+                className="w-full h-full py-3 px-4 gradient-btn text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20"
+              >
+                <Search className="w-4 h-4" />
+                <span>{t.explorer.searchBtn}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Quick Filter Tag Buttons */}
+          <div className="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-slate-400 text-[11px] font-semibold">{t.explorer.quickPresets}</span>
             <button
-              type="submit"
-              className="px-4 py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl text-xs transition-colors shrink-0"
+              type="button"
+              onClick={() => { setDistrict('Bengaluru Urban'); setPage(1); }}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
+                district === 'Bengaluru Urban'
+                  ? 'bg-cyan-950 text-cyan-300 border-cyan-500/50'
+                  : 'bg-slate-800/60 text-slate-400 border-slate-700/60 hover:text-white'
+              }`}
             >
-              Search
+              {t.explorer.presetBangalore}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setDistrict('Mysuru'); setPage(1); }}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
+                district === 'Mysuru'
+                  ? 'bg-cyan-950 text-cyan-300 border-cyan-500/50'
+                  : 'bg-slate-800/60 text-slate-400 border-slate-700/60 hover:text-white'
+              }`}
+            >
+              {t.explorer.presetMysore}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setCollegeType('Government'); setPage(1); }}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
+                collegeType === 'Government'
+                  ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50'
+                  : 'bg-slate-800/60 text-slate-400 border-slate-700/60 hover:text-white'
+              }`}
+            >
+              {t.explorer.presetLowFee}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setDistrict('All'); setCollegeType('All'); setSearch(''); setPage(1); }}
+              className="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white text-[11px] underline"
+            >
+              {t.explorer.resetFilters}
             </button>
           </div>
-        </form>
-      </div>
-
-      {/* Results Count & Grid */}
-      <div className="flex items-center justify-between mb-4 text-xs text-slate-500">
-        <span>
-          Showing <strong>{colleges.length}</strong> of <strong>{total}</strong> engineering colleges
-        </span>
-      </div>
-
-      {loading ? (
-        <div className="py-20 text-center text-slate-500 text-sm">
-          <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          Loading verified college records...
         </div>
-      ) : colleges.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-xs text-slate-500">
-          No colleges found matching your criteria. Try resetting your search filters.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {colleges.map((c) => (
-            <div
-              key={c.id}
-              className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
-                    {c.college_code}
-                  </span>
-                  <span className="text-[11px] text-slate-500 font-medium truncate">
-                    {c.college_type}
-                  </span>
-                </div>
 
-                <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
-                  {c.official_name}
-                </h3>
-
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-2">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span className="truncate">{c.district}, Karnataka</span>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Govt Tuition</span>
-                    <span className="font-bold text-teal-700">
-                      {formatCurrency(c.min_govt_fee)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block">Branches</span>
-                    <span className="font-bold text-slate-800">
-                      {c.branches_count} Offered
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[11px] text-slate-500 font-medium">
-                  Affiliation: {c.affiliation}
-                </span>
-
+        {/* Results Counter */}
+        <div className="flex items-center justify-between mb-6 text-xs text-slate-400 flex-wrap gap-3">
+          <div>
+            {t.explorer.showing} <strong className="text-white font-mono">{colleges.length}</strong> {t.explorer.of}{' '}
+            <strong className="text-white font-mono">{total}</strong> {t.explorer.engineeringColleges}
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="inline-flex items-center gap-1 bg-slate-900/80 border border-slate-800 rounded-xl p-1 text-[11px]">
+              {[12, 24, 60, 250].map((val) => (
                 <button
-                  onClick={() => handleViewDetails(c.id)}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-800 hover:underline"
+                  key={val}
+                  type="button"
+                  onClick={() => {
+                    setLimit(val);
+                    setPage(1);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${
+                    limit === val
+                      ? 'bg-cyan-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
                 >
-                  <span>View Details</span>
-                  <ChevronRight className="w-4 h-4" />
+                  {val === 250 ? t.common.all : val}
                 </button>
-              </div>
+              ))}
             </div>
-          ))}
+            <div className="text-[11px]">
+              {t.explorer.codeSeries} <span className="font-mono text-cyan-400 font-bold">E001 - E328</span>
+            </div>
+          </div>
         </div>
-      )}
 
-      {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="mt-10 flex items-center justify-center gap-2 text-xs">
-          <button
-            onClick={() => setPage(p => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="px-3 py-1.5 border border-slate-300 rounded-lg disabled:opacity-40 hover:bg-slate-50"
-          >
-            Previous
-          </button>
-          <span className="px-3 py-1.5 text-slate-600 font-medium">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            className="px-3 py-1.5 border border-slate-300 rounded-lg disabled:opacity-40 hover:bg-slate-50"
-          >
-            Next
-          </button>
-        </div>
-      )}
-
-      {/* Detail Modal */}
-      {selectedCollegeId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in duration-200">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-slate-200 flex items-start justify-between bg-slate-50">
-              <div>
-                <span className="text-xs font-bold text-blue-700">
-                  {collegeDetails?.college_code} • {collegeDetails?.college_type}
-                </span>
-                <h2 className="text-lg font-bold text-slate-900 mt-0.5">
-                  {collegeDetails?.official_name}
-                </h2>
-                <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>{collegeDetails?.district}, Karnataka</span>
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedCollegeId(null)}
-                className="p-1 rounded-lg hover:bg-slate-200 text-slate-500"
+        {/* Colleges Grid */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="glass-card rounded-2xl bg-slate-900/60 border border-slate-800 p-6 h-60 animate-pulse"></div>
+            ))}
+          </div>
+        ) : colleges.length === 0 ? (
+          <div className="glass-card rounded-2xl bg-slate-900/60 border border-slate-800 p-12 text-center text-xs text-slate-400">
+            {t.explorer.emptyResults}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {colleges.map((col) => {
+              const websiteUrl = getSafeWebsiteUrl(col.official_website);
+              return (
+              <div
+                key={col.id}
+                className="glass-card rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-cyan-500/40 p-5 hover:shadow-[0_12px_36px_rgba(6,182,212,0.15)] transition-all flex flex-col justify-between group"
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+                <div>
+                  <div className="flex items-center justify-between mb-2 gap-2">
+                    <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/60 border border-cyan-500/40 px-2.5 py-0.5 rounded-md">
+                      {col.college_code}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-400 bg-slate-800/80 px-2.5 py-0.5 rounded-full border border-slate-700">
+                      {translateCollegeType(col.college_type)}
+                    </span>
+                  </div>
 
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-6 text-xs flex-1">
-              {detailsLoading ? (
-                <div className="py-12 text-center text-slate-500">Loading details...</div>
-              ) : collegeDetails ? (
-                <>
-                  {/* Verified Indicators */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                      <span className="text-slate-400 text-[10px] block">Affiliation</span>
-                      <span className="font-bold text-slate-800">{collegeDetails.affiliation}</span>
+                  <h3 className="text-base font-bold text-white group-hover:text-cyan-300 transition-colors leading-snug mt-2">
+                    {col.official_name}
+                  </h3>
+
+                  <a
+                    href={getGoogleMapsUrl(col.official_name, col.address, col.district)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    title={t.explorer.openInMaps}
+                    aria-label={`${t.explorer.openInMaps}: ${col.official_name}`}
+                    className="inline-flex items-start gap-1.5 text-xs text-slate-400 hover:text-cyan-400 mt-2 transition-colors group/loc"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed underline decoration-cyan-500/30 underline-offset-2 group-hover/loc:decoration-cyan-400">
+                      {col.address || `${translateDistrict(col.district)}, ${t.common.karnataka}`}
+                    </span>
+                    <ExternalLink className="w-3 h-3 shrink-0 mt-1 opacity-60 group-hover/loc:opacity-100" />
+                  </a>
+
+                  {websiteUrl && (
+                    <div className="mt-2.5 flex justify-end">
+                      <a
+                        href={websiteUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        title={`${t.explorer.visitWebsite}: ${websiteUrl}`}
+                        aria-label={`${t.explorer.visitWebsite}: ${col.official_name}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 hover:border-emerald-400 transition-colors"
+                      >
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t.explorer.officialWebsite}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0 opacity-80" />
+                      </a>
                     </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                      <span className="text-slate-400 text-[10px] block">NIRF Rank</span>
-                      <span className="font-bold text-slate-800">
-                        {collegeDetails.nirf_rank ? `#${collegeDetails.nirf_rank}` : 'Not Ranked'}
+                  )}
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-slate-800/80">
+                  <div className="grid grid-cols-2 gap-2 text-xs mb-4">
+                    <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+                      <span className="text-[10px] text-slate-400 block">{t.explorer.govtTuition}</span>
+                      <span className="text-sm font-bold text-emerald-400 font-mono mt-0.5 block">
+                        {col.min_govt_fee ? formatCurrency(col.min_govt_fee) : '₹96,574'}
                       </span>
                     </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                      <span className="text-slate-400 text-[10px] block">Accreditation</span>
-                      <span className="font-bold text-slate-800">{collegeDetails.accreditation || 'VTU Certified'}</span>
-                    </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                      <span className="text-slate-400 text-[10px] block">Verification</span>
-                      <span className="font-bold text-emerald-700">{collegeDetails.verification_status}</span>
+                    <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+                      <span className="text-[10px] text-slate-400 block">{t.explorer.branches}</span>
+                      <span className="text-sm font-bold text-cyan-300 font-mono mt-0.5 block">
+                        {col.branches_count} {t.explorer.offeredSuffix}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Branches Offered */}
-                  <div>
-                    <h4 className="font-bold text-slate-900 mb-2">Offered Engineering Branches & Seat Matrix:</h4>
-                    <div className="border border-slate-200 rounded-xl overflow-hidden">
-                      <table className="w-full text-left">
-                        <thead className="bg-slate-100 text-slate-700 text-[11px]">
-                          <tr>
-                            <th className="p-2.5">Branch Code</th>
-                            <th className="p-2.5">Branch Name</th>
-                            <th className="p-2.5 text-right">Govt Seats</th>
-                            <th className="p-2.5 text-right">COMEDK</th>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-500">
+                      {t.explorer.affiliationLabel} <strong className="text-slate-300">{col.affiliation || 'VTU'}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleViewDetails(col.id)}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-cyan-400 hover:text-cyan-300 group-hover:translate-x-0.5 transition-all"
+                    >
+                      <span>{t.explorer.viewDetails}</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="mt-10 flex items-center justify-center gap-3 text-xs">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white disabled:opacity-40 transition-colors"
+            >
+              {t.common.previous}
+            </button>
+            <span className="text-slate-400 font-medium">
+              {t.explorer.pageWord} <strong className="text-white font-mono">{page}</strong> {t.explorer.of}{' '}
+              <strong className="text-white font-mono">{totalPages}</strong>
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 hover:text-white disabled:opacity-40 transition-colors"
+            >
+              {t.common.next}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* College Detail Modal Dialog */}
+      {selectedCollegeId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="glass-card bg-slate-900/95 border border-slate-700/80 rounded-3xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCollegeId(null);
+                setCollegeDetails(null);
+              }}
+              aria-label={t.common.close}
+              className="absolute top-5 right-5 p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {detailsLoading || !collegeDetails ? (
+              <div className="py-20 text-center text-slate-400 flex flex-col items-center gap-3">
+                <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
+                <span>{t.explorer.loadingModal}</span>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div>
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950 border border-cyan-500/40 px-2.5 py-0.5 rounded-md">
+                      {collegeDetails.college_code}
+                    </span>
+                    <span className="text-xs text-slate-400 bg-slate-800 px-2.5 py-0.5 rounded-full">
+                      {translateCollegeType(collegeDetails.college_type)}
+                    </span>
+                    {collegeDetails.nirf_rank && (
+                      <span className="text-xs font-bold bg-amber-950 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                        <Award className="w-3 h-3 text-amber-400" />
+                        NIRF #{collegeDetails.nirf_rank}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="text-xl sm:text-2xl font-black text-white">
+                    {collegeDetails.official_name}
+                  </h2>
+
+                  <div className="flex flex-wrap items-start gap-x-2 gap-y-1 text-xs text-slate-400 mt-2">
+                    <a
+                      href={getGoogleMapsUrl(
+                        collegeDetails.official_name,
+                        collegeDetails.address,
+                        collegeDetails.district
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={t.explorer.openInMaps}
+                      aria-label={`${t.explorer.openInMaps}: ${collegeDetails.official_name}`}
+                      className="inline-flex items-start gap-1.5 hover:text-cyan-400 transition-colors group/modalloc"
+                    >
+                      <MapPin className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                      <span className="underline decoration-cyan-500/30 underline-offset-2 group-hover/modalloc:decoration-cyan-400">
+                        {collegeDetails.address || `${translateDistrict(collegeDetails.district)}, ${t.common.karnataka}`}
+                      </span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-60 group-hover/modalloc:opacity-100" />
+                    </a>
+                    <span>•</span>
+                    <span>{t.explorer.affiliationLabel} {collegeDetails.affiliation || 'VTU'}</span>
+                    {getSafeWebsiteUrl(collegeDetails.official_website) && (
+                      <>
+                        <span>•</span>
+                        <a
+                          href={getSafeWebsiteUrl(collegeDetails.official_website) || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-semibold transition-colors"
+                        >
+                          <Globe className="w-3.5 h-3.5 shrink-0" />
+                          <span className="underline underline-offset-2">{t.explorer.officialWebsite}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Branches & Offerings Matrix Table */}
+                <div>
+                  <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                    <Table className="w-4 h-4 text-cyan-400" />
+                    <span>{t.explorer.seatMatrixTitle}</span>
+                  </h3>
+
+                  <div className="overflow-x-auto rounded-2xl border border-slate-800">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-950 text-slate-400 border-b border-slate-800">
+                        <tr>
+                          <th className="py-2.5 px-3 font-semibold">{t.explorer.colBranchCode}</th>
+                          <th className="py-2.5 px-3 font-semibold">{t.explorer.colBranchName}</th>
+                          <th className="py-2.5 px-3 font-semibold">{t.explorer.colTotalIntake}</th>
+                          <th className="py-2.5 px-3 font-semibold text-right">{t.explorer.colKeaGovtSeats}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/60 bg-slate-900/60">
+                        {collegeDetails.branches.map((b) => (
+                          <tr key={b.branch_id} className="hover:bg-slate-800/40 transition-colors">
+                            <td className="py-2.5 px-3 font-mono font-bold text-cyan-300">{b.branch_code}</td>
+                            <td className="py-2.5 px-3 text-slate-200 font-medium">{translateBranch(b.normalized_name || b.branch_name)}</td>
+                            <td className="py-2.5 px-3 text-slate-400 font-mono">{b.total_intake || '-'}</td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-400">
+                              {b.govt_seats ? b.govt_seats : '-'}
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 text-[11px]">
-                          {collegeDetails.branches.map((b: any, i: number) => (
-                            <tr key={i} className="hover:bg-slate-50">
-                              <td className="p-2.5 font-mono font-bold text-blue-700">{b.branch_code}</td>
-                              <td className="p-2.5 font-medium text-slate-800">{b.normalized_name}</td>
-                              <td className="p-2.5 text-right">{b.govt_seats}</td>
-                              <td className="p-2.5 text-right">{b.comedk_seats}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
+                </div>
 
-                  {/* Sample Historical Closing Ranks */}
-                  <div>
-                    <h4 className="font-bold text-slate-900 mb-2">Sample KEA UGCET Cut-Off Ranks (Round 1, 2026):</h4>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {collegeDetails.sample_cutoffs.slice(0, 12).map((cut: any, idx: number) => (
-                        <div key={idx} className="p-2 bg-slate-50 border border-slate-200 rounded-lg">
-                          <span className="text-[10px] text-slate-400 block">{cut.branch_name}</span>
-                          <span className="font-bold text-blue-900 block text-xs">
-                            {cut.category}: {Math.round(cut.closing_rank).toLocaleString('en-IN')}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              ) : null}
-            </div>
-
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
-              <button
-                onClick={() => setSelectedCollegeId(null)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold"
-              >
-                Close
-              </button>
-            </div>
+                {/* Statutory Note */}
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-[11px] text-slate-400 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{t.explorer.verifiedNote}</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

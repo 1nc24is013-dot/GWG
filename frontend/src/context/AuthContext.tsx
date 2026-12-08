@@ -14,13 +14,20 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const getInitialLanguage = (): 'en' | 'kn' => {
+  const stored = localStorage.getItem('pref_lang');
+  return stored === 'kn' ? 'kn' : 'en';
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const [loading, setLoading] = useState<boolean>(true);
-  const [language, setLanguageState] = useState<'en' | 'kn'>(
-    (localStorage.getItem('pref_lang') as 'en' | 'kn') || 'en'
-  );
+  const [language, setLanguageState] = useState<'en' | 'kn'>(getInitialLanguage);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const setLanguage = (lang: 'en' | 'kn') => {
     setLanguageState(lang);
@@ -31,6 +38,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('token', newToken);
     setToken(newToken);
     setUser(userData);
+    if (!localStorage.getItem('pref_lang') && (userData?.preferred_language === 'en' || userData?.preferred_language === 'kn')) {
+      setLanguage(userData.preferred_language);
+    }
   };
 
   const logout = () => {
@@ -46,7 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const userData = await api.getMe();
           setUser(userData);
-          if (userData.preferred_language) {
+          if (!localStorage.getItem('pref_lang') && (userData.preferred_language === 'en' || userData.preferred_language === 'kn')) {
             setLanguageState(userData.preferred_language);
           }
         } catch {

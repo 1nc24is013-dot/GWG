@@ -1,12 +1,23 @@
+import os
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from .core.config import settings
-from .core.database import Base, engine
+from .core.database import Base, engine, SessionLocal
+from .models import College
+from .services.data_loader import init_database
 from .api import auth, profile, recommendations, colleges, saved_colleges, chat, admin, meta
 
-# Ensure tables exist
+# Ensure tables exist and seed initial records if running against an empty database
 Base.metadata.create_all(bind=engine)
+_repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if os.path.exists(os.path.join(_repo_root, "PROF_CODE_E_R_15072026english (1).pdf")):
+    _db = SessionLocal()
+    try:
+        if _db.query(College).count() == 0:
+            init_database(_db, _repo_root)
+    finally:
+        _db.close()
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -14,11 +25,11 @@ app = FastAPI(
     description="A student-focused engineering admission guidance platform for rural Karnataka using deterministic rule-based predictions from verified KCET cutoffs, branch options, and fee records."
 )
 
-# CORS Middleware
+# CORS Middleware (avoid allow_credentials=True paired with wildcard '*')
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
+    allow_credentials="*" not in settings.CORS_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )

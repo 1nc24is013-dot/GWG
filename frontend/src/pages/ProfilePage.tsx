@@ -5,22 +5,22 @@ import {
   Save,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
-  Sparkles,
-  Info
+  Check
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { StudentProfile } from '../types';
+import { useTranslation } from '../i18n/useTranslation';
 
 export const ProfilePage: React.FC = () => {
   const { user } = useAuth();
+  const { t, translateBranch, translateDistrict, translateCategoryName } = useTranslation();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<'invalidRank' | 'invalidBudget' | 'failedLoad' | 'failedSave' | null>(null);
+  const [customError, setCustomError] = useState<string | null>(null);
 
   // Form Fields
   const [pucYear, setPucYear] = useState<number>(2026);
@@ -40,8 +40,6 @@ export const ProfilePage: React.FC = () => {
 
   // Metadata options
   const [categories, setCategories] = useState<any[]>([]);
-  const [availableBranches, setAvailableBranches] = useState<any[]>([]);
-  const [availableDistricts, setAvailableDistricts] = useState<string[]>([]);
 
   useEffect(() => {
     if (!user) {
@@ -51,16 +49,12 @@ export const ProfilePage: React.FC = () => {
 
     const loadData = async () => {
       try {
-        const [profData, catList, branchList, distList] = await Promise.all([
+        const [profData, catList] = await Promise.all([
           api.getProfile().catch(() => null),
-          api.getCategories().catch(() => []),
-          api.getBranches().catch(() => []),
-          api.getDistricts().catch(() => [])
+          api.getCategories().catch(() => [])
         ]);
 
         setCategories(catList);
-        setAvailableBranches(branchList);
-        setAvailableDistricts(distList);
 
         if (profData) {
           setPucYear(profData.puc_completion_year || 2026);
@@ -78,14 +72,15 @@ export const ProfilePage: React.FC = () => {
           }
         }
       } catch (err: any) {
-        setError(err.message || "Failed to load profile data.");
+        if (err.message) setCustomError(err.message);
+        else setErrorKey('failedLoad');
       } finally {
         setLoading(false);
       }
     };
 
     loadData();
-  }, [user]);
+  }, [user, navigate]);
 
   const handleBranchToggle = (branchName: string) => {
     if (selectedBranches.includes(branchName)) {
@@ -105,13 +100,23 @@ export const ProfilePage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
+    setErrorKey(null);
+    setCustomError(null);
     setSuccess(false);
-    setError(null);
 
-    const rankNum = kcetRank ? parseInt(kcetRank, 10) : null;
-    const budgetNum = parseFloat(annualBudget) || 100000;
+    const rankNum = kcetRank ? parseInt(kcetRank, 10) : undefined;
+    const budgetNum = parseFloat(annualBudget);
 
+    if (rankNum !== undefined && (isNaN(rankNum) || rankNum <= 0)) {
+      setErrorKey('invalidRank');
+      return;
+    }
+    if (isNaN(budgetNum) || budgetNum <= 0) {
+      setErrorKey('invalidBudget');
+      return;
+    }
+
+    setSaving(true);
     try {
       await api.updateProfile({
         puc_completion_year: pucYear,
@@ -120,298 +125,289 @@ export const ProfilePage: React.FC = () => {
         category_code: categoryCode,
         annual_budget: budgetNum,
         budget_scope: budgetScope,
+        willing_to_relocate: willingToRelocate,
         preferred_branches: selectedBranches,
-        preferred_districts: selectedDistricts,
-        willing_to_relocate: willingToRelocate
+        preferred_districts: selectedDistricts
       });
       setSuccess(true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => setSuccess(false), 5000);
     } catch (err: any) {
-      setError(err.message || "Failed to update profile.");
+      if (err.message) setCustomError(err.message);
+      else setErrorKey('failedSave');
     } finally {
       setSaving(false);
     }
   };
 
+  const activeError =
+    errorKey === 'invalidRank'
+      ? t.profile.errInvalidRank
+      : errorKey === 'invalidBudget'
+      ? t.profile.errInvalidBudget
+      : errorKey === 'failedLoad'
+      ? t.profile.errFailedLoad
+      : errorKey === 'failedSave'
+      ? t.profile.errFailedSave
+      : customError;
+
   if (loading) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center text-slate-500 text-sm">
-        <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        Loading admission profile...
+      <div className="min-h-screen bg-[#080d1a] flex flex-col items-center justify-center text-slate-400 text-sm gap-3">
+        <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
+        <span>{t.profile.loadingText}</span>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">
-            Student Admission Profile
+    <div className="min-h-screen bg-[#080d1a] text-slate-100 py-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="glow-orb-blue top-10 left-10 opacity-50"></div>
+      <div className="glow-orb-teal top-1/2 right-10 opacity-40"></div>
+
+      <div className="max-w-4xl mx-auto relative z-10">
+        <div className="mb-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-cyan-500/30 text-cyan-300 text-xs font-bold tracking-wide mb-2">
+            <User className="w-3.5 h-3.5 text-cyan-400" />
+            <span>{t.profile.badge}</span>
+          </div>
+          <h1 className="text-3xl font-black text-white tracking-tight">
+            {t.profile.title}
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Maintain your KCET credentials, financial constraints, and branch preferences
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            {t.profile.subtitle}
           </p>
         </div>
-      </div>
 
-      {success && (
-        <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>Your student profile has been saved successfully! Your preferences will pre-fill future predictions.</span>
-        </div>
-      )}
-
-      {error && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6 text-xs">
-        {/* Basic Student Credentials */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Full Name</label>
-            <input
-              type="text"
-              disabled
-              value={user?.full_name || ''}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 cursor-not-allowed text-sm"
-            />
+        {success && (
+          <div className="mb-6 p-4 bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded-2xl text-xs flex items-center gap-2 shadow-lg">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{t.profile.saveSuccess}</span>
           </div>
+        )}
 
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">Email Address</label>
-            <input
-              type="text"
-              disabled
-              value={user?.email || ''}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 cursor-not-allowed text-sm"
-            />
+        {activeError && (
+          <div className="mb-6 p-4 bg-red-950/50 border border-red-500/40 text-red-300 rounded-2xl text-xs flex items-center gap-2 shadow-lg">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+            <span>{activeError}</span>
           </div>
-        </div>
+        )}
 
-        {/* Academic & Rank Information */}
-        <div className="pt-4 border-t border-slate-100">
-          <h3 className="text-sm font-bold text-slate-900 mb-3">
-            KCET Examination & Category Details
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <form onSubmit={handleSubmit} className="glass-card rounded-3xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 shadow-2xl space-y-6 text-xs">
+          {/* Basic Student Credentials */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">KCET Rank *</label>
+              <label className="block font-bold text-slate-300 mb-1">{t.profile.fullName}</label>
               <input
-                type="number"
-                required
-                min={1}
-                max={500000}
-                value={kcetRank}
-                onChange={(e) => setKcetRank(e.target.value)}
-                placeholder="e.g. 18500"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-sm"
+                type="text"
+                disabled
+                value={user?.full_name || ''}
+                className="glass-input w-full px-3.5 py-2.5 rounded-xl border border-slate-700/60 bg-slate-950/60 text-slate-400 cursor-not-allowed text-sm"
               />
-              <span className="text-[10px] text-slate-400 mt-1 block">Your overall engineering rank</span>
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Reservation Category *</label>
-              <select
-                value={categoryCode}
-                onChange={(e) => setCategoryCode(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-sm bg-white"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.category_code}>
-                    {c.category_code} — {c.category_name}
-                  </option>
-                ))}
-              </select>
-              <span className="text-[10px] text-slate-400 mt-1 block">Matches exact official KEA category quota</span>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">PUC Passing Year</label>
+              <label className="block font-bold text-slate-300 mb-1">{t.profile.emailAddress}</label>
               <input
-                type="number"
-                value={pucYear}
-                onChange={(e) => setPucYear(parseInt(e.target.value, 10))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-sm"
+                type="text"
+                disabled
+                value={user?.email || ''}
+                className="glass-input w-full px-3.5 py-2.5 rounded-xl border border-slate-700/60 bg-slate-950/60 text-slate-400 cursor-not-allowed text-sm"
               />
             </div>
           </div>
-        </div>
 
-        {/* Financial Budget Constraints */}
-        <div className="pt-4 border-t border-slate-100">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-bold text-slate-900">
-              Annual Financial Budget (INR)
+          {/* Academic & Rank Information */}
+          <div className="pt-4 border-t border-slate-800">
+            <h3 className="text-sm font-bold text-white mb-3">
+              {t.profile.examSectionTitle}
             </h3>
-            <span className="text-xs font-bold text-teal-700">
-              ₹{parseFloat(annualBudget || '0').toLocaleString('en-IN')}
-            </span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">{t.profile.kcetRank}</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={500000}
+                  value={kcetRank}
+                  onChange={(e) => setKcetRank(e.target.value)}
+                  placeholder={t.profile.rankPlaceholder}
+                  className="glass-input w-full px-3.5 py-2.5 rounded-xl font-mono text-white text-sm"
+                />
+                <span className="text-[10px] text-slate-400 mt-1 block">{t.profile.rankHint}</span>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">{t.profile.reservationCategory}</label>
+                <select
+                  value={categoryCode}
+                  onChange={(e) => setCategoryCode(e.target.value)}
+                  className="glass-input w-full px-3.5 py-2.5 rounded-xl text-white bg-slate-900 text-sm"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.category_code} className="bg-slate-900 text-white">
+                      {c.category_code} — {translateCategoryName(c.category_code, c.category_name)}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[10px] text-slate-400 mt-1 block">{t.profile.categoryHint}</span>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">{t.profile.kcetExamYear}</label>
+                <input
+                  type="number"
+                  value={examYear}
+                  onChange={(e) => setExamYear(parseInt(e.target.value, 10))}
+                  className="glass-input w-full px-3.5 py-2.5 rounded-xl font-mono text-white text-sm"
+                />
+                <span className="text-[10px] text-slate-400 mt-1 block">{t.profile.examCycleHint}</span>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-            <div>
-              <input
-                type="number"
-                required
-                min={10000}
-                step={5000}
-                value={annualBudget}
-                onChange={(e) => setAnnualBudget(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:outline-hidden text-sm"
-              />
-              <span className="text-[10px] text-slate-400 mt-1 block">
-                Standard Karnataka government-quota tuition is ₹56,500 (Govt) or ₹96,574 (Private).
-              </span>
-            </div>
+          {/* Financial Budget Preferences */}
+          <div className="pt-4 border-t border-slate-800">
+            <h3 className="text-sm font-bold text-white mb-3">
+              {t.profile.financeSectionTitle}
+            </h3>
 
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              <span className="font-semibold text-slate-700 block mb-1.5">What does your budget include?</span>
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">{t.profile.annualBudget}</label>
+                <input
+                  type="number"
+                  required
+                  min={10000}
+                  step={5000}
+                  value={annualBudget}
+                  onChange={(e) => setAnnualBudget(e.target.value)}
+                  className="glass-input w-full px-3.5 py-2.5 rounded-xl font-mono text-white text-sm"
+                />
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  {t.profile.budgetHint}
+                </span>
+              </div>
+
+              <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+                <span className="font-bold text-slate-300 block mb-1">{t.profile.budgetScopeLabel}</span>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
-                    name="budget_scope"
+                    name="profile_scope"
                     value="tuition_only"
                     checked={budgetScope === 'tuition_only'}
                     onChange={() => setBudgetScope('tuition_only')}
-                    className="text-blue-600"
+                    className="text-cyan-500"
                   />
-                  <span>Tuition and mandatory college fees only</span>
+                  <span className="text-slate-200">{t.profile.scopeTuitionOnly}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
-                    name="budget_scope"
+                    name="profile_scope"
                     value="total_annual"
                     checked={budgetScope === 'total_annual'}
                     onChange={() => setBudgetScope('total_annual')}
-                    className="text-blue-600"
+                    className="text-cyan-500"
                   />
-                  <span>Total annual cost (including hostel & mess estimate)</span>
+                  <span className="text-slate-200">{t.profile.scopeTotalAnnual}</span>
                 </label>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Preferred Engineering Branches */}
-        <div className="pt-4 border-t border-slate-100">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-bold text-slate-900">
-              Preferred Engineering Branches
+          {/* Branch & District Preferences */}
+          <div className="pt-4 border-t border-slate-800">
+            <h3 className="text-sm font-bold text-white mb-3">
+              {t.profile.branchGeoSectionTitle}
             </h3>
-            <span className="text-[11px] text-slate-500">
-              {selectedBranches.length} selected
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 mb-3">
-            Select the disciplines you want to study. Leave blank to consider all available engineering branches across Karnataka.
-          </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-            {[
-              "Computer Science & Engineering",
-              "Information Science & Engineering",
-              "Artificial Intelligence & Machine Learning",
-              "Artificial Intelligence & Data Science",
-              "Computer Science & Engineering (Cyber Security)",
-              "Computer Science & Engineering (Data Science)",
-              "Electronics & Communication Engineering",
-              "Electrical & Electronics Engineering",
-              "Mechanical Engineering",
-              "Civil Engineering",
-              "Aerospace Engineering",
-              "Biotechnology Engineering",
-              "Robotics & Artificial Intelligence"
-            ].map((branchName) => {
-              const isChecked = selectedBranches.includes(branchName);
-              return (
-                <label
-                  key={branchName}
-                  className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer transition-colors ${
-                    isChecked
-                      ? 'border-blue-600 bg-blue-50/60 text-blue-900 font-medium'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={() => handleBranchToggle(branchName)}
-                    className="rounded-sm border-slate-300 text-blue-600"
-                  />
-                  <span className="text-xs truncate">{branchName}</span>
+            <div className="space-y-4">
+              <div>
+                <label className="block font-bold text-slate-300 mb-2">
+                  {t.profile.targetBranches}
                 </label>
-              );
-            })}
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    'Computer Science & Engineering',
+                    'Information Science & Engineering',
+                    'Electronics & Communication Engineering',
+                    'Artificial Intelligence & Machine Learning',
+                    'Mechanical Engineering',
+                    'Civil Engineering',
+                    'Electrical & Electronics Engineering'
+                  ].map((bName) => {
+                    const isChecked = selectedBranches.includes(bName);
+                    return (
+                      <button
+                        key={bName}
+                        type="button"
+                        onClick={() => handleBranchToggle(bName)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
+                          isChecked
+                            ? 'bg-cyan-950/80 border-cyan-500/50 text-cyan-300 shadow-sm'
+                            : 'bg-slate-950/40 border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {isChecked && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+                        <span>{translateBranch(bName)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-300 mb-2">
+                  {t.profile.preferredDistricts} ({selectedDistricts.length === 0 ? t.profile.all31Districts : `${selectedDistricts.length} ${t.profile.selectedSuffix}`}):
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {['Bengaluru Urban', 'Mysuru', 'Dakshina Kannada', 'Dharwad', 'Belagavi', 'Tumakuru'].map((dist) => {
+                    const isChecked = selectedDistricts.includes(dist);
+                    return (
+                      <button
+                        key={dist}
+                        type="button"
+                        onClick={() => handleDistrictToggle(dist)}
+                        className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                          isChecked
+                            ? 'bg-blue-900/60 border-blue-500/60 text-blue-200'
+                            : 'bg-slate-950/40 border-slate-800 text-slate-400 hover:border-slate-700'
+                        }`}
+                      >
+                        {translateDistrict(dist)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
 
-        {/* Location & Relocation Preferences */}
-        <div className="pt-4 border-t border-slate-100">
-          <h3 className="text-sm font-bold text-slate-900 mb-2">
-            District & Relocation Preferences
-          </h3>
-
-          <div className="mb-3">
-            <label className="flex items-center gap-2 cursor-pointer bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <input
-                type="checkbox"
-                checked={willingToRelocate}
-                onChange={(e) => setWillingToRelocate(e.target.checked)}
-                className="rounded-sm border-slate-300 text-blue-600"
-              />
-              <span className="text-xs font-semibold text-slate-800">
-                Willing to relocate anywhere in Karnataka (Recommended)
-              </span>
-            </label>
-            <span className="text-[10px] text-slate-400 mt-1 block pl-1">
-              If checked, top options from all 31 Karnataka districts will be considered while prioritizing your chosen districts.
-            </span>
+          {/* Submit Action */}
+          <div className="pt-4 border-t border-slate-800 flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-6 py-3.5 gradient-btn text-white font-extrabold rounded-2xl shadow-xl hover:shadow-cyan-500/25 flex items-center gap-2 text-xs sm:text-sm disabled:opacity-50"
+            >
+              {saving ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  <span>{t.profile.savingProfile}</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>{t.profile.saveProfile}</span>
+                </>
+              )}
+            </button>
           </div>
-
-          <span className="font-semibold text-slate-700 block mb-2">
-            Select Preferred Districts (Optional):
-          </span>
-          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
-            {availableDistricts.map((d) => {
-              const isSelected = selectedDistricts.includes(d);
-              return (
-                <button
-                  type="button"
-                  key={d}
-                  onClick={() => handleDistrictToggle(d)}
-                  className={`px-2.5 py-1 rounded-lg text-xs transition-colors ${
-                    isSelected
-                      ? 'bg-blue-600 text-white font-medium shadow-2xs'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {d}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Submit */}
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-2.5 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl shadow-md transition-all text-xs flex items-center gap-2 disabled:opacity-50"
-          >
-            <Save className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Save Profile Changes'}</span>
-          </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 };

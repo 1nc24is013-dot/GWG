@@ -6,12 +6,28 @@ from sqlalchemy import desc
 from ..core.database import get_db
 from ..models import User, RecommendationRun, RecommendationItem
 from ..schemas.schemas import (
-    PredictRequest, PredictResponse, RecommendationItemResponse
+    PredictRequest, PredictResponse, RecommendationItemResponse,
+    AIRecommendRequest, AIRecommendResponse,
 )
 from ..services.recommendation_engine import RecommendationEngine
 from .deps import get_current_user_optional, get_current_user
 
 router = APIRouter(prefix="/recommendations", tags=["College Recommendations"])
+
+@router.post("/ai-recommend", response_model=AIRecommendResponse)
+def ai_recommend_colleges(
+    req: AIRecommendRequest,
+    db: Session = Depends(get_db)
+):
+    try:
+        return RecommendationEngine.ai_recommend(db=db, req=req)
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"An error occurred while generating AI college recommendations: {str(e)}"
+        )
 
 @router.post("/predict", response_model=PredictResponse)
 def predict_colleges(

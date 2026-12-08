@@ -5,36 +5,106 @@ import {
   Send,
   Sparkles,
   Bot,
-  User,
   ShieldCheck,
-  HelpCircle,
-  Minimize2
 } from 'lucide-react';
 import { api } from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../i18n/useTranslation';
 import { ChatMessage } from '../types';
 
+const renderInlineFormatting = (line: string): React.ReactNode[] => {
+  const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={idx} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code key={idx} className="px-1 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono text-[11px]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={idx} className="italic text-slate-400">{part.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+};
+
+const FormattedMessage: React.FC<{ content: string }> = ({ content }) => {
+  // Split into fenced code blocks and regular markdown blocks
+  const segments = content.split(/(```[\s\S]*?```)/g);
+  return (
+    <div className="space-y-1.5 break-words">
+      {segments.map((seg, segIdx) => {
+        if (seg.startsWith('```') && seg.endsWith('```')) {
+          const inner = seg.slice(3, -3).replace(/^[a-zA-Z0-9_+-]*\n/, '');
+          return (
+            <pre
+              key={segIdx}
+              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-cyan-200 overflow-x-auto my-1"
+            >
+              <code>{inner.trimEnd()}</code>
+            </pre>
+          );
+        }
+        const lines = seg.split('\n');
+        return lines.map((rawLine, idx) => {
+          const key = `${segIdx}-${idx}`;
+          const line = rawLine.trimEnd();
+          if (!line.trim()) {
+            return <div key={key} className="h-1" />;
+          }
+          if (line.startsWith('### ')) {
+            return (
+              <h4 key={key} className="font-bold text-cyan-300 text-xs pt-0.5">
+                {renderInlineFormatting(line.slice(4))}
+              </h4>
+            );
+          }
+          if (/^\s*-\s+/.test(line)) {
+            const indent = line.startsWith('  ') ? 'pl-5' : 'pl-3';
+            return (
+              <div key={key} className={`flex items-start gap-1.5 ${indent}`}>
+                <span className="text-cyan-400 mt-0.5">•</span>
+                <span>{renderInlineFormatting(line.replace(/^\s*-\s+/, ''))}</span>
+              </div>
+            );
+          }
+          return <p key={key}>{renderInlineFormatting(line)}</p>;
+        });
+      })}
+    </div>
+  );
+};
+
 export const ChatWidget: React.FC = () => {
-  const { user, language } = useAuth();
+  const { t, language } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const [conversationId] = useState<string>(() => {
+    const existing = sessionStorage.getItem('gyan_chat_cid');
+    if (existing) return existing;
+    const created = `chat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    sessionStorage.setItem('gyan_chat_cid', created);
+    return created;
+  });
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       role: 'assistant',
-      message: language === 'kn'
-        ? "ನಮಸ್ಕಾರ! ನಾನು ಗ್ರೋ ವಿತ್ ಜ್ಞಾನ (Grow With Gyan) ಡೇಟಾಬೇಸ್ ಸಹಾಯಕ. ನಿಮ್ಮ ಶಿಫಾರಸು ಮಾಡಿದ ಕಾಲೇಜುಗಳು, ಕೆಸಿಇಟಿ ಕಟ್-ಆಫ್ ಶ್ರೇಣಿಗಳು, ಮೀಸಲಾತಿ ವರ್ಗಗಳು ಮತ್ತು ಕಾಲೇಜು ಶುಲ್ಕಗಳ ಬಗ್ಗೆ ಕೇಳಿ."
-        : "Hello! I am your Grow With Gyan database-grounded student assistant. Ask me why a college was recommended, compare listed fees, check historical KCET cutoffs, or explore branch differences!",
+      message: t.chat.greeting,
       intent: 'greeting',
+      source_mode: 'hybrid',
       created_at: new Date().toISOString()
     }
   ]);
   const [loading, setLoading] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([
-    "Why was this college recommended to me?",
-    "Which recommended college has the lowest annual fee?",
-    "What is the difference between CSE and ECE?",
-    "What does a historical closing rank mean?"
-  ]);
+  const [customSuggestions, setCustomSuggestions] = useState<string[] | null>(null);
+  const suggestions = customSuggestions ?? t.chat.defaultSuggestions;
+
+  useEffect(() => {
+    setCustomSuggestions(null);
+  }, [language]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -62,23 +132,25 @@ export const ChatWidget: React.FC = () => {
     setLoading(true);
 
     try {
-      const res = await api.sendChatMessage(text);
+      const res = await api.sendChatMessage(text, conversationId, language);
       const botMsg: ChatMessage = {
         role: 'assistant',
         message: res.reply,
         intent: res.intent,
+        source_mode: res.source_mode || 'database',
         created_at: new Date().toISOString()
       };
       setMessages(prev => [...prev, botMsg]);
       if (res.suggested_questions && res.suggested_questions.length > 0) {
-        setSuggestions(res.suggested_questions);
+        setCustomSuggestions(res.suggested_questions);
       }
     } catch {
       setMessages(prev => [
         ...prev,
         {
           role: 'assistant',
-          message: "I could not verify that information in the current Grow With Gyan database. Please verify with official KEA records.",
+          message: t.chat.errorFallback,
+          source_mode: 'general_ai',
           created_at: new Date().toISOString()
         }
       ]);
@@ -87,130 +159,156 @@ export const ChatWidget: React.FC = () => {
     }
   };
 
+  const getSourceLabel = (mode?: string) => {
+    if (mode === 'general_ai') return t.chat.generalAiFoot;
+    if (mode === 'hybrid') return t.chat.hybridVerifiedFoot;
+    return t.chat.dbVerifiedFoot;
+  };
+
+  const getSourceColor = (mode?: string) => {
+    if (mode === 'general_ai') return 'text-cyan-400';
+    if (mode === 'hybrid') return 'text-teal-300';
+    return 'text-emerald-400';
+  };
+
   return (
     <>
-      {/* Floating Toggle Button */}
       {!isOpen && (
         <button
+          type="button"
           onClick={() => setIsOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-gradient-to-r from-blue-700 to-teal-600 text-white rounded-full shadow-lg hover:shadow-xl hover:scale-105 transition-all text-sm font-semibold"
-          aria-label="Open Admissions Assistant"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 sm:px-5 py-3.5 gradient-btn text-white rounded-full shadow-2xl hover:scale-105 transition-all text-xs sm:text-sm font-bold border border-cyan-400/30"
+          aria-label={t.chat.openAriaLabel}
         >
           <div className="relative">
-            <MessageSquare className="w-5 h-5" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full animate-pulse"></span>
+            <MessageSquare className="w-5 h-5 text-white" />
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full animate-ping"></span>
           </div>
-          <span>{language === 'kn' ? 'ಪ್ರವೇಶ ಸಹಾಯಕ' : 'Ask Gyan Assistant'}</span>
+          <span>{t.chat.buttonLabel}</span>
         </button>
       )}
 
-      {/* Chat Window Panel */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 w-[92vw] sm:w-[400px] h-[550px] max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
+        <div className="fixed bottom-6 right-6 z-50 w-[92vw] sm:w-[420px] h-[580px] max-h-[85vh] glass-card bg-slate-950/95 backdrop-blur-2xl rounded-3xl shadow-2xl border border-slate-700/80 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-300">
           {/* Header */}
-          <div className="gradient-header text-white px-4 py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-amber-300">
+          <div className="bg-slate-900 border-b border-slate-800 text-white px-5 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/20 shrink-0">
                 <Bot className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold flex items-center gap-1.5">
-                  Gyan Assistant
-                  <span className="text-[10px] bg-teal-500/20 text-teal-300 px-1.5 py-0.5 rounded-full font-medium">
-                    Verified Grounded
+                <h3 className="text-sm font-bold flex items-center gap-2 flex-wrap">
+                  <span>{t.chat.title}</span>
+                  <span className="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-semibold">
+                    {t.chat.verifiedBadge}
                   </span>
                 </h3>
-                <p className="text-[11px] text-slate-300">
-                  Strictly database-grounded • Zero AI Hallucination
+                <p className="text-[11px] text-slate-400">
+                  {t.chat.subtitle}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
-                title="Close chat"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                title={t.chat.closeTitle}
+                aria-label={t.chat.closeTitle}
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Messages list */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/50">
-            {messages.map((msg, i) => (
+          {/* Messages Body */}
+          <div className="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs bg-slate-950/60">
+            {messages.map((m, idx) => (
               <div
-                key={i}
-                className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                key={idx}
+                className={`flex gap-2.5 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
-                {msg.role === 'assistant' && (
-                  <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0 mt-0.5">
+                {m.role === 'assistant' && (
+                  <div className="w-7 h-7 rounded-lg bg-cyan-950 border border-cyan-500/40 text-cyan-300 flex items-center justify-center shrink-0 mt-0.5">
                     <Bot className="w-4 h-4" />
                   </div>
                 )}
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
-                    msg.role === 'user'
-                      ? 'bg-blue-600 text-white rounded-br-xs shadow-xs'
-                      : 'bg-white text-slate-800 border border-slate-200 rounded-bl-xs shadow-xs'
+                  className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
+                    m.role === 'user'
+                      ? 'bg-blue-600 text-white rounded-tr-xs shadow-md'
+                      : 'bg-slate-900/90 border border-slate-800 text-slate-200 rounded-tl-xs shadow-sm'
                   }`}
                 >
-                  {msg.message}
+                  <FormattedMessage content={idx === 0 && m.intent === 'greeting' ? t.chat.greeting : m.message} />
+                  {m.role === 'assistant' && (
+                    <div className={`mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center gap-1 text-[10px] font-mono ${getSourceColor(m.source_mode)}`}>
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>{getSourceLabel(m.source_mode)}</span>
+                    </div>
+                  )}
                 </div>
-                {msg.role === 'user' && (
-                  <div className="w-7 h-7 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 shrink-0 mt-0.5">
-                    <User className="w-4 h-4" />
-                  </div>
-                )}
               </div>
             ))}
 
             {loading && (
-              <div className="flex gap-2.5 items-center text-slate-400 text-xs pl-2">
-                <Bot className="w-4 h-4 text-blue-600 animate-spin" />
-                <span>Searching verified database records...</span>
+              <div className="flex gap-2.5 justify-start">
+                <div className="w-7 h-7 rounded-lg bg-cyan-950 border border-cyan-500/40 text-cyan-300 flex items-center justify-center shrink-0">
+                  <Bot className="w-4 h-4" />
+                </div>
+                <div className="bg-slate-900/90 border border-slate-800 rounded-2xl rounded-tl-xs px-4 py-2.5 text-slate-400 flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce"></div>
+                  <div className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce [animation-delay:0.2s]"></div>
+                  <div className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce [animation-delay:0.4s]"></div>
+                  <span className="text-[11px] text-slate-400 ml-1">{t.chat.searchingRecords}</span>
+                </div>
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Suggestions Chips */}
-          <div className="px-3 py-2 bg-slate-100/70 border-t border-slate-200/80 flex gap-1.5 overflow-x-auto no-scrollbar">
-            {suggestions.slice(0, 3).map((sug, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleSend(sug)}
-                className="text-[11px] bg-white border border-slate-300/80 hover:border-blue-500 hover:text-blue-700 text-slate-700 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 transition-colors shadow-2xs"
-              >
-                {sug}
-              </button>
-            ))}
-          </div>
+          {/* Suggested Quick Questions */}
+          {suggestions.length > 0 && (
+            <div className="p-3 bg-slate-900/90 border-t border-slate-800/80 overflow-x-auto">
+              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-amber-400" />
+                <span>{t.chat.faqTitle}</span>
+              </div>
+              <div className="flex gap-1.5 flex-wrap">
+                {suggestions.map((q, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => handleSend(q)}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-cyan-300 hover:bg-slate-700/80 border border-slate-700 transition-colors text-left"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-          {/* Input field */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="p-3 bg-white border-t border-slate-200 flex items-center gap-2"
-          >
+          {/* Input Box Footer */}
+          <div className="p-3 bg-slate-950 border-t border-slate-800 flex items-center gap-2">
             <input
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
-              placeholder={language === 'kn' ? 'ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಇಲ್ಲಿ ಬರೆಯಿರಿ...' : 'Ask about cutoffs, fees, branches...'}
-              className="flex-1 bg-slate-100 text-xs px-3.5 py-2.5 rounded-xl border border-transparent focus:border-blue-500 focus:bg-white focus:outline-hidden transition-all text-slate-800"
+              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+              placeholder={t.chat.inputPlaceholder}
+              className="glass-input flex-1 px-3.5 py-2.5 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden"
             />
             <button
-              type="submit"
+              type="button"
+              onClick={() => handleSend()}
               disabled={!inputMessage.trim() || loading}
-              className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-40 disabled:hover:bg-blue-600 transition-colors"
-              title="Send message"
+              className="p-2.5 gradient-btn text-white rounded-xl disabled:opacity-40 shadow-sm"
+              aria-label={t.chat.sendAriaLabel}
             >
               <Send className="w-4 h-4" />
             </button>
-          </form>
+          </div>
         </div>
       )}
     </>

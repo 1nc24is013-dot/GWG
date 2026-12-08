@@ -1,10 +1,36 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from sqlalchemy import distinct
 from ..core.database import get_db
 from ..models import Branch, Category, College
+from ..services.recommendation_engine import RecommendationEngine
 
 router = APIRouter(tags=["Metadata"])
+
+_CANONICAL_DISPLAY_DISTRICT = {
+    "bangalore": "Bengaluru Urban",
+    "bangalore urban": "Bengaluru Urban",
+    "bengaluru": "Bengaluru Urban",
+    "bengaluru urban": "Bengaluru Urban",
+    "belgaum": "Belagavi",
+    "belagavi": "Belagavi",
+    "mysore": "Mysuru",
+    "mysuru": "Mysuru",
+    "tumkur": "Tumakuru",
+    "tumakuru": "Tumakuru",
+    "bijapur": "Vijayapura",
+    "vijayapura": "Vijayapura",
+    "kalaburagi (gulbarga)": "Kalaburagi",
+    "kalaburagi": "Kalaburagi",
+    "gulbarga": "Kalaburagi",
+    "mangalore (bantwal)": "Dakshina Kannada",
+    "mangalore": "Dakshina Kannada",
+    "dakshina kannada": "Dakshina Kannada",
+    "bhatkal": "Uttara Kannada",
+    "uttara kannada": "Uttara Kannada",
+    "chickballapur": "Chikkaballapura",
+    "chikkaballapur": "Chikkaballapura",
+    "chikkaballapura": "Chikkaballapura",
+}
 
 @router.get("/branches")
 def get_branches(db: Session = Depends(get_db)):
@@ -39,5 +65,12 @@ def get_categories(db: Session = Depends(get_db)):
 
 @router.get("/districts")
 def get_districts(db: Session = Depends(get_db)):
-    raw = db.query(distinct(College.district)).order_by(College.district.asc()).all()
-    return [d[0] for d in raw if d[0] and d[0] != "Karnataka"]
+    colleges = db.query(College.district, College.address, College.official_name).all()
+    unique_districts = set()
+    for d, addr, name in colleges:
+        eff = RecommendationEngine._resolve_effective_district(d, addr, name)
+        if not eff or eff == "Karnataka":
+            continue
+        canonical = _CANONICAL_DISPLAY_DISTRICT.get(eff.strip().lower(), eff.strip())
+        unique_districts.add(canonical)
+    return sorted(unique_districts)

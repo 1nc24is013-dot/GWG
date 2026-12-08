@@ -6,18 +6,15 @@ import {
   Database,
   FileSpreadsheet,
   CheckCircle2,
-  AlertCircle,
-  FileCheck,
-  History,
-  Layers,
-  BarChart2,
-  ExternalLink
+  History
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../i18n/useTranslation';
 
 export const AdminImportPage: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [stats, setStats] = useState<any>(null);
@@ -25,7 +22,6 @@ export const AdminImportPage: React.FC = () => {
   const [importLogs, setImportLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // File Upload State
   const [file, setFile] = useState<File | null>(null);
   const [datasetType, setDatasetType] = useState<'colleges' | 'cutoffs' | 'fees'>('cutoffs');
   const [sourceName, setSourceName] = useState('Official KEA UGCET Allotment');
@@ -57,7 +53,7 @@ export const AdminImportPage: React.FC = () => {
     };
 
     loadAdminDashboard();
-  }, [user]);
+  }, [user, navigate]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -79,7 +75,7 @@ export const AdminImportPage: React.FC = () => {
       const res = await api.uploadDataset(fd);
       setPreviewData(res);
     } catch (e: any) {
-      alert(e.message || "Preview failed");
+      alert(e.message || t.admin.previewFailed);
     } finally {
       setUploading(false);
     }
@@ -98,15 +94,14 @@ export const AdminImportPage: React.FC = () => {
       const res = await api.uploadDataset(fd);
       setUploadResult(res);
       setPreviewData(null);
-      // Refresh stats
-      const [newStats, newLogs] = await Promise.all([
-        api.getAdminStats(),
-        api.getImportLogs()
+      const [statsData, logsData] = await Promise.all([
+        api.getAdminStats().catch(() => null),
+        api.getImportLogs().catch(() => [])
       ]);
-      setStats(newStats);
-      setImportLogs(newLogs);
+      setStats(statsData);
+      setImportLogs(logsData);
     } catch (e: any) {
-      alert(e.message || "Import failed");
+      alert(e.message || t.admin.importFailed);
     } finally {
       setUploading(false);
     }
@@ -114,283 +109,257 @@ export const AdminImportPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center text-slate-500 text-sm">
-        <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        Loading administrator data portal...
+      <div className="min-h-screen bg-[#080d1a] flex flex-col items-center justify-center text-slate-400 text-sm gap-3">
+        <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
+        <span>{t.admin.loadingText}</span>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="mb-8">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-semibold mb-2">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Administrative Data Control & Audit</span>
-        </div>
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          Platform Data Ingestion & Quality Hub
-        </h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Monitor verified institutional records, inspect cutoff completeness, and upload official KEA / VTU datasets.
-        </p>
-      </div>
+    <div className="min-h-screen bg-[#080d1a] text-slate-100 py-10 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div className="glow-orb-blue top-10 left-10 opacity-50"></div>
+      <div className="glow-orb-teal top-1/2 right-10 opacity-40"></div>
 
-      {/* Quality Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] text-slate-400 block font-medium">Total Colleges</span>
-          <span className="text-xl font-bold text-slate-900 mt-1 block">
-            {stats?.total_colleges || 0}
-          </span>
-          <span className="text-[10px] text-emerald-600 font-semibold">
-            {stats?.verified_colleges || 0} Verified
-          </span>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] text-slate-400 block font-medium">Cutoff Records</span>
-          <span className="text-xl font-bold text-blue-700 mt-1 block">
-            {stats?.total_cutoffs?.toLocaleString('en-IN') || 0}
-          </span>
-          <span className="text-[10px] text-slate-400">Round 1, 2026</span>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] text-slate-400 block font-medium">Fee Matrix Records</span>
-          <span className="text-xl font-bold text-teal-700 mt-1 block">
-            {stats?.total_fees?.toLocaleString('en-IN') || 0}
-          </span>
-          <span className="text-[10px] text-slate-400">Govt & Pvt Quotas</span>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] text-slate-400 block font-medium">Seat Offerings</span>
-          <span className="text-xl font-bold text-slate-900 mt-1 block">
-            {stats?.total_offerings?.toLocaleString('en-IN') || 0}
-          </span>
-          <span className="text-[10px] text-slate-400">College-Branch combos</span>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] text-slate-400 block font-medium">Categories</span>
-          <span className="text-xl font-bold text-purple-700 mt-1 block">
-            {stats?.total_categories || 37}
-          </span>
-          <span className="text-[10px] text-slate-400">GM, OBC, SC, ST</span>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] text-slate-400 block font-medium">Registered Students</span>
-          <span className="text-xl font-bold text-slate-900 mt-1 block">
-            {stats?.total_students || 0}
-          </span>
-          <span className="text-[10px] text-slate-400">Active Profiles</span>
-        </div>
-      </div>
-
-      {/* Main Grid: Upload Center + Data Sources */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        {/* Upload & Ingestion Center */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-          <div className="flex items-center gap-2 mb-4">
-            <Upload className="w-5 h-5 text-blue-700" />
-            <h2 className="text-base font-bold text-slate-900">
-              CSV / Excel Dataset Ingestion Pipeline
-            </h2>
+      <div className="max-w-7xl mx-auto relative z-10">
+        <div className="mb-8">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-950/80 border border-purple-500/40 text-purple-300 text-xs font-semibold mb-2">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>{t.admin.badge}</span>
           </div>
-          <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-            Upload verified official datasets. Never overwrite verified records silently. All imports are validated for required fields, duplicate keys, and provenance tracking.
+          <h1 className="text-3xl font-black text-white tracking-tight">
+            {t.admin.title}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            {t.admin.subtitle}
           </p>
+        </div>
 
-          <div className="space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Quality Stats Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+          <div className="glass-card rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <span className="text-[11px] text-slate-400 block font-medium">{t.admin.totalColleges}</span>
+            <span className="text-2xl font-bold font-mono text-white mt-1 block">
+              {stats?.total_colleges || 0}
+            </span>
+            <span className="text-[10px] text-emerald-400 font-semibold">
+              {stats?.verified_colleges || 0} {t.admin.verifiedSuffix}
+            </span>
+          </div>
+
+          <div className="glass-card rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <span className="text-[11px] text-slate-400 block font-medium">{t.admin.cutoffRecords}</span>
+            <span className="text-2xl font-bold font-mono text-cyan-400 mt-1 block">
+              {stats?.total_cutoffs?.toLocaleString('en-IN') || 0}
+            </span>
+            <span className="text-[10px] text-slate-400">{t.admin.round1Year}</span>
+          </div>
+
+          <div className="glass-card rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <span className="text-[11px] text-slate-400 block font-medium">{t.admin.feeMatrixRecords}</span>
+            <span className="text-2xl font-bold font-mono text-emerald-400 mt-1 block">
+              {stats?.total_fees?.toLocaleString('en-IN') || 0}
+            </span>
+            <span className="text-[10px] text-slate-400">{t.admin.govtPvtQuotas}</span>
+          </div>
+
+          <div className="glass-card rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <span className="text-[11px] text-slate-400 block font-medium">{t.admin.seatOfferings}</span>
+            <span className="text-2xl font-bold font-mono text-white mt-1 block">
+              {stats?.total_offerings?.toLocaleString('en-IN') || 0}
+            </span>
+            <span className="text-[10px] text-slate-400">{t.admin.collegeBranchCombos}</span>
+          </div>
+
+          <div className="glass-card rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <span className="text-[11px] text-slate-400 block font-medium">{t.admin.categories}</span>
+            <span className="text-2xl font-bold font-mono text-purple-400 mt-1 block">
+              {stats?.total_categories || 37}
+            </span>
+            <span className="text-[10px] text-slate-400">{t.admin.categoriesSub}</span>
+          </div>
+
+          <div className="glass-card rounded-2xl bg-slate-900/80 border border-slate-800 p-4">
+            <span className="text-[11px] text-slate-400 block font-medium">{t.admin.registeredStudents}</span>
+            <span className="text-2xl font-bold font-mono text-amber-400 mt-1 block">
+              {stats?.total_students || 0}
+            </span>
+            <span className="text-[10px] text-slate-400">{t.admin.activeProfiles}</span>
+          </div>
+        </div>
+
+        {/* Main Grid: Upload Center + Data Sources */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+          <div className="lg:col-span-2 glass-card rounded-3xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 shadow-2xl">
+            <div className="flex items-center gap-2 mb-3 pb-3 border-b border-slate-800">
+              <Upload className="w-5 h-5 text-cyan-400" />
+              <h2 className="text-base font-bold text-white">
+                {t.admin.ingestionTitle}
+              </h2>
+            </div>
+            <p className="text-xs text-slate-400 mb-6 leading-relaxed">
+              {t.admin.ingestionDesc}
+            </p>
+
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1.5">{t.admin.datasetTypeReq}</label>
+                  <select
+                    value={datasetType}
+                    onChange={(e: any) => setDatasetType(e.target.value)}
+                    className="glass-input w-full px-3.5 py-2.5 rounded-xl text-white bg-slate-900 text-xs"
+                  >
+                    <option value="cutoffs" className="bg-slate-900 text-white">{t.admin.typeCutoffs}</option>
+                    <option value="colleges" className="bg-slate-900 text-white">{t.admin.typeColleges}</option>
+                    <option value="fees" className="bg-slate-900 text-white">{t.admin.typeFees}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-300 mb-1.5">{t.admin.sourceNameReq}</label>
+                  <input
+                    type="text"
+                    value={sourceName}
+                    onChange={(e) => setSourceName(e.target.value)}
+                    placeholder={t.admin.sourcePlaceholder}
+                    className="glass-input w-full px-3.5 py-2.5 rounded-xl text-white text-xs"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Dataset Type *</label>
-                <select
-                  value={datasetType}
-                  onChange={(e: any) => setDatasetType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white text-slate-800"
+                <label className="block font-bold text-slate-300 mb-1.5">{t.admin.selectFileReq}</label>
+                <div className="border-2 border-dashed border-slate-700/80 hover:border-cyan-500/50 rounded-2xl p-6 text-center cursor-pointer bg-slate-950/60 transition-colors">
+                  <input
+                    type="file"
+                    accept=".csv, .xlsx, .xls"
+                    onChange={handleFileChange}
+                    className="hidden"
+                    id="admin-file-upload"
+                  />
+                  <label htmlFor="admin-file-upload" className="cursor-pointer">
+                    <FileSpreadsheet className="w-10 h-10 text-cyan-400 mx-auto mb-2" />
+                    {file ? (
+                      <div className="text-white font-bold">
+                        {file.name} ({(file.size / 1024).toFixed(1)} KB)
+                      </div>
+                    ) : (
+                      <div className="text-slate-400">
+                        <span className="font-bold text-cyan-400">{t.admin.clickToBrowse}</span> {t.admin.dragAndDrop}
+                        <div className="text-[10px] text-slate-500 mt-1">{t.admin.supportsFormats}</div>
+                      </div>
+                    )}
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 pt-2 flex-wrap">
+                <button
+                  type="button"
+                  disabled={!file || uploading}
+                  onClick={handlePreview}
+                  className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 transition-colors"
                 >
-                  <option value="cutoffs">Historical KCET Cutoff Records</option>
-                  <option value="colleges">College Master Information</option>
-                  <option value="fees">College Fee & Seat Matrix</option>
-                </select>
+                  {uploading ? t.admin.processing : t.admin.dryRunPreview}
+                </button>
+                <button
+                  type="button"
+                  disabled={!file || uploading}
+                  onClick={handleImport}
+                  className="px-6 py-2.5 gradient-btn text-white font-bold rounded-xl shadow-lg hover:shadow-cyan-500/25 disabled:opacity-40"
+                >
+                  {uploading ? t.admin.ingestingData : t.admin.executeImport}
+                </button>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Official Source Name *</label>
-                <input
-                  type="text"
-                  value={sourceName}
-                  onChange={(e) => setSourceName(e.target.value)}
-                  placeholder="e.g. KEA Round 2 Allotment"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-800"
-                />
-              </div>
+              {uploadResult && (
+                <div className="p-4 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-300">
+                  <div className="flex items-center gap-2 font-bold mb-1">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <span>{t.admin.importSuccess}</span>
+                  </div>
+                  <p>{uploadResult.message}</p>
+                </div>
+              )}
+
+              {previewData && (
+                <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-cyan-300">{t.admin.dryRunTitle} {previewData.filename}</span>
+                    <span className="text-slate-400 text-[10px]">{t.admin.estimatedPrefix} {previewData.total_rows} {t.admin.recordsSuffix}</span>
+                  </div>
+                  <div className="overflow-x-auto text-[11px] font-mono text-slate-300">
+                    <pre className="p-2 bg-slate-900 rounded-lg">{JSON.stringify(previewData.sample_rows, null, 2)}</pre>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="glass-card rounded-3xl bg-slate-900/80 border border-slate-800 p-6 shadow-2xl h-fit">
+            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
+              <Database className="w-5 h-5 text-teal-400" />
+              <h2 className="text-base font-bold text-white">{t.admin.verifiedDataSources}</h2>
             </div>
 
-            {/* Drag & Drop File Input */}
-            <div className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-6 text-center transition-colors bg-slate-50/50">
-              <input
-                type="file"
-                id="fileUpload"
-                accept=".csv, .xlsx, .xls"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-              <label htmlFor="fileUpload" className="cursor-pointer block">
-                <FileSpreadsheet className="w-10 h-10 text-slate-400 mx-auto mb-2" />
-                <span className="font-semibold text-blue-700 block text-xs">
-                  {file ? file.name : "Click to select CSV or Excel (.xlsx) file"}
-                </span>
-                <span className="text-[10px] text-slate-400 mt-1 block">
-                  Supports UTF-8 CSV, Excel 2007+ (.xlsx)
-                </span>
-              </label>
+            <div className="space-y-3 text-xs">
+              {dataSources.map((ds, idx) => (
+                <div key={idx} className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-bold text-white">{ds.source_name}</span>
+                    <span className="text-[10px] text-cyan-400 font-mono">{ds.total_records?.toLocaleString('en-IN')} {t.admin.recsSuffix}</span>
+                  </div>
+                  <div className="text-slate-400 text-[11px] flex items-center justify-between">
+                    <span>{t.admin.typePrefix} {ds.dataset_type}</span>
+                    <span className="text-emerald-400 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> {t.admin.grounded}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
-
-            {/* Buttons */}
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={handlePreview}
-                disabled={!file || uploading}
-                className="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs disabled:opacity-40"
-              >
-                Preview First Rows
-              </button>
-              <button
-                type="button"
-                onClick={handleImport}
-                disabled={!file || uploading}
-                className="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white font-bold rounded-xl text-xs disabled:opacity-40 shadow-xs"
-              >
-                {uploading ? "Ingesting..." : "Validate & Import Dataset"}
-              </button>
-            </div>
-
-            {/* Preview View */}
-            {previewData && (
-              <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-xl">
-                <span className="font-bold text-slate-800 block mb-2">
-                  Preview ({previewData.total_rows_detected} rows detected):
-                </span>
-                <div className="overflow-x-auto text-[10px]">
-                  <table className="w-full text-left">
-                    <thead className="bg-slate-200 font-semibold">
-                      <tr>
-                        {previewData.headers.map((h: string, i: number) => (
-                          <th key={i} className="p-1.5">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {previewData.preview_rows.map((row: any[], i: number) => (
-                        <tr key={i}>
-                          {row.map((cell: any, j: number) => (
-                            <td key={j} className="p-1.5">{String(cell)}</td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* Upload Result */}
-            {uploadResult && (
-              <div className="mt-4 p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900">
-                <div className="flex items-center gap-2 font-bold mb-1">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Import Completed Successfully!</span>
-                </div>
-                <div className="grid grid-cols-4 gap-2 mt-2 text-[11px]">
-                  <div>Total Rows: <strong>{uploadResult.total_rows}</strong></div>
-                  <div>Valid Ingested: <strong>{uploadResult.valid_rows}</strong></div>
-                  <div>Duplicates Updated: <strong>{uploadResult.duplicate_rows}</strong></div>
-                  <div>Invalid Rows: <strong>{uploadResult.invalid_rows}</strong></div>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Data Sources Provenance Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs h-fit text-xs">
-          <div className="flex items-center gap-2 mb-4">
-            <Database className="w-5 h-5 text-teal-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Verified Data Sources
-            </h2>
+        {/* Audit Import Logs */}
+        <div className="glass-card rounded-3xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 shadow-2xl">
+          <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-800">
+            <History className="w-5 h-5 text-cyan-400" />
+            <h2 className="text-base font-bold text-white">{t.admin.auditLogsTitle}</h2>
           </div>
 
-          <div className="space-y-3.5">
-            {dataSources.map((ds, idx) => (
-              <div key={idx} className="p-3 bg-slate-50 border border-slate-100 rounded-xl">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-900">{ds.source_name}</span>
-                  <span className="text-[10px] bg-teal-100 text-teal-800 font-semibold px-2 py-0.5 rounded-full">
-                    {ds.verification_status}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                  {ds.description}
-                </p>
-                <div className="mt-2 text-[10px] text-blue-700 flex items-center gap-1">
-                  <a href={ds.portal_url} target="_blank" rel="noopener noreferrer" className="hover:underline flex items-center gap-1">
-                    <span>{ds.portal_url}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Import History Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs text-xs">
-        <h2 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
-          <History className="w-5 h-5 text-blue-600" />
-          <span>Ingestion Audit Log</span>
-        </h2>
-
-        {importLogs.length === 0 ? (
-          <div className="text-slate-400 italic py-4">No import logs recorded.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="bg-slate-100 text-slate-700 text-[11px]">
+          <div className="overflow-x-auto rounded-2xl border border-slate-800">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-950 text-slate-400 border-b border-slate-800">
                 <tr>
-                  <th className="p-3">File / Source</th>
-                  <th className="p-3">Dataset Type</th>
-                  <th className="p-3 text-right">Total Rows</th>
-                  <th className="p-3 text-right">Valid Rows</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Timestamp</th>
+                  <th className="py-2.5 px-3 font-semibold">{t.admin.colDatasetType}</th>
+                  <th className="py-2.5 px-3 font-semibold">{t.admin.colSourceFile}</th>
+                  <th className="py-2.5 px-3 font-semibold">{t.admin.colRecordsImported}</th>
+                  <th className="py-2.5 px-3 font-semibold">{t.admin.colStatus}</th>
+                  <th className="py-2.5 px-3 font-semibold">{t.admin.colTimestamp}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-[11px]">
+              <tbody className="divide-y divide-slate-800/60 bg-slate-900/60 text-slate-300">
                 {importLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50">
-                    <td className="p-3 font-semibold text-slate-900">{log.filename}</td>
-                    <td className="p-3 text-slate-600">{log.dataset_type}</td>
-                    <td className="p-3 text-right">{log.total_rows.toLocaleString('en-IN')}</td>
-                    <td className="p-3 text-right font-medium text-emerald-700">{log.valid_rows.toLocaleString('en-IN')}</td>
-                    <td className="p-3">
-                      <span className="bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-md text-[10px]">
+                  <tr key={log.id} className="hover:bg-slate-800/40 transition-colors">
+                    <td className="py-2.5 px-3 font-mono font-bold text-cyan-300">{log.dataset_type}</td>
+                    <td className="py-2.5 px-3">{log.source_name}</td>
+                    <td className="py-2.5 px-3 font-mono">{log.records_imported?.toLocaleString('en-IN') || 0}</td>
+                    <td className="py-2.5 px-3">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
                         {log.status}
                       </span>
                     </td>
-                    <td className="p-3 text-slate-400">{new Date(log.created_at).toLocaleString()}</td>
+                    <td className="py-2.5 px-3 text-slate-400 font-mono text-[11px]">
+                      {new Date(log.created_at).toLocaleString()}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

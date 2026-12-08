@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ChatWidget } from './components/ChatWidget';
@@ -15,6 +16,7 @@ import { ResultsPage } from './pages/ResultsPage';
 import { CollegeExplorerPage } from './pages/CollegeExplorerPage';
 import { CollegeComparisonPage } from './pages/CollegeComparisonPage';
 import { AdminImportPage } from './pages/AdminImportPage';
+import { useTranslation } from './i18n/useTranslation';
 
 // Protected Route Component
 const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean }> = ({
@@ -22,11 +24,12 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; adminOnly?: boolean 
   adminOnly = false
 }) => {
   const { user, loading } = useAuth();
+  const { t } = useTranslation();
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center text-xs text-slate-500">
-        Authenticating...
+        {t.common.authenticating}
       </div>
     );
   }
@@ -56,15 +59,10 @@ const AppContent: React.FC = () => {
           <Route path="/colleges" element={<CollegeExplorerPage />} />
           <Route path="/compare" element={<CollegeComparisonPage />} />
 
+          {/* AI Recommender Dashboard (works for guests & logged-in students) */}
+          <Route path="/dashboard" element={<DashboardPage />} />
+
           {/* Protected Routes */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
           <Route
             path="/profile"
             element={
@@ -94,9 +92,11 @@ const AppContent: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <Router>
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
+      </ThemeProvider>
     </Router>
   );
 };

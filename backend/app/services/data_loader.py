@@ -237,7 +237,7 @@ def init_database(db: Session, base_dir: str):
             
             # Map column indices
             col_idx = {
-                "college_name": -1, "district": -1, "kcet_code": -1,
+                "college_name": -1, "district": -1, "location": -1, "kcet_code": -1,
                 "branch_code": -1, "branch_name": -1, "intake": -1,
                 "govt_seats": -1, "comedk_seats": -1, "mgmt_seats": -1, "snq_seats": -1,
                 "govt_fee": -1, "private_fee": -1, "snq_fee": -1
@@ -246,6 +246,7 @@ def init_database(db: Session, base_dir: str):
             for idx, h in enumerate(header):
                 if "college" in h and "name" in h: col_idx["college_name"] = idx
                 elif "district" in h: col_idx["district"] = idx
+                elif "location" in h: col_idx["location"] = idx
                 elif "kcet" in h and "code" in h: col_idx["kcet_code"] = idx
                 elif "branch" in h and "code" in h: col_idx["branch_code"] = idx
                 elif "branch" in h and ("name" in h or h == "branch"): col_idx["branch_name"] = idx
@@ -277,6 +278,7 @@ def init_database(db: Session, base_dir: str):
                 district = str(get_val("district")).strip()
                 if not district or district == "N/A":
                     district = detect_district(college_name)
+                location = " ".join(str(get_val("location")).split())
 
                 # Find or create college
                 if kcet_code not in colleges_cache:
@@ -286,17 +288,22 @@ def init_database(db: Session, base_dir: str):
                             college_code=kcet_code,
                             official_name=college_name,
                             district=district,
+                            address=location or None,
                             college_type="Government" if "Govt" in college_name or "Government" in college_name else "Private / Autonomous",
                             affiliation="VTU",
                             verification_status="VERIFIED"
                         )
                         db.add(college)
                         db.flush()
+                    elif location and not college.address:
+                        college.address = location
                     colleges_cache[kcet_code] = college
                 else:
                     college = colleges_cache[kcet_code]
                     if district and college.district == "Karnataka":
                         college.district = district
+                    if location and not college.address:
+                        college.address = location
 
                 # Branch
                 branch_code = str(get_val("branch_code")).strip()
@@ -537,5 +544,6 @@ def init_database(db: Session, base_dir: str):
 if __name__ == "__main__":
     Base.metadata.create_all(bind=engine)
     session = SessionLocal()
-    init_database(session, r"C:\Users\PC\OneDrive\Desktop\mini_proj1")
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    init_database(session, repo_root)
     session.close()

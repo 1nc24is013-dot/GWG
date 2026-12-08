@@ -5,6 +5,7 @@ from sqlalchemy import func, or_
 from ..core.database import get_db
 from ..models import College, Branch, CollegeBranch, KcetCutoff, CollegeFee, Category
 from ..schemas.schemas import CollegeListItem, CollegeDetailResponse, CompareRequest
+from ..services.recommendation_engine import RecommendationEngine
 
 router = APIRouter(prefix="/colleges", tags=["Colleges"])
 
@@ -20,7 +21,7 @@ def list_colleges(
     sort_by: str = "college_code", # college_code, name, fee, nirf, cutoff
     order: str = "asc",
     page: int = Query(1, ge=1),
-    limit: int = Query(15, ge=1, le=100),
+    limit: int = Query(15, ge=1, le=300),
     db: Session = Depends(get_db)
 ):
     query = db.query(College)
@@ -31,12 +32,10 @@ def list_colleges(
             or_(
                 College.official_name.ilike(s),
                 College.college_code.ilike(s),
-                College.district.ilike(s)
+                College.district.ilike(s),
+                College.address.ilike(s)
             )
         )
-
-    if district and district != "All":
-        query = query.filter(College.district == district)
 
     if college_type and college_type != "All":
         query = query.filter(College.college_type.ilike(f"%{college_type}%"))
@@ -60,7 +59,6 @@ def list_colleges(
         )
 
     query = query.distinct()
-    total_count = query.count()
 
     # Sorting
     if sort_by == "name":
@@ -70,7 +68,20 @@ def list_colleges(
     else:
         query = query.order_by(College.college_code.desc() if order == "desc" else College.college_code.asc())
 
-    colleges = query.offset((page - 1) * limit).limit(limit).all()
+    if district and district != "All":
+        all_rows = query.all()
+        filtered_rows = [
+            c for c in all_rows
+            if RecommendationEngine._district_matches(
+                district,
+                RecommendationEngine._resolve_effective_district(c.district, c.address, c.official_name)
+            )
+        ]
+        total_count = len(filtered_rows)
+        colleges = filtered_rows[(page - 1) * limit : page * limit]
+    else:
+        total_count = query.count()
+        colleges = query.offset((page - 1) * limit).limit(limit).all()
 
     items = []
     for c in colleges:
@@ -84,9 +95,11 @@ def list_colleges(
             "id": c.id,
             "college_code": c.college_code,
             "official_name": c.official_name,
-            "district": c.district,
+            "district": RecommendationEngine._resolve_effective_district(c.district, c.address, c.official_name),
+            "address": c.address,
             "college_type": c.college_type,
             "affiliation": c.affiliation,
+            "official_website": c.official_website,
             "nirf_rank": c.nirf_rank,
             "branches_count": b_count,
             "min_govt_fee": min_fee_rec or (56500.0 if "Govt" in c.official_name else 96574.0),
@@ -164,7 +177,9 @@ def get_college_details(college_id: int, db: Session = Depends(get_db)):
         id=college.id,
         college_code=college.college_code,
         official_name=college.official_name,
-        district=college.district,
+        district=RecommendationEngine._resolve_effective_district(
+            college.district, college.address, college.official_name
+        ),
         address=college.address,
         college_type=college.college_type,
         affiliation=college.affiliation,
@@ -226,7 +241,9 @@ def compare_colleges(req: CompareRequest, db: Session = Depends(get_db)):
             "college_id": college.id,
             "college_code": college.college_code,
             "official_name": college.official_name,
-            "district": college.district,
+            "district": RecommendationEngine._resolve_effective_district(
+                college.district, college.address, college.official_name
+            ),
             "college_type": college.college_type,
             "affiliation": college.affiliation,
             "branch_id": branch.id if branch else None,

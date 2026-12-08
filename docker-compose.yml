@@ -8,8 +8,11 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - DATABASE_URL=sqlite:///./grow_with_gyan.db
-      - SECRET_KEY=grow-with-gyan-super-secret-key-karnataka-2026
+      - DATABASE_URL=${DATABASE_URL:-sqlite:///./grow_with_gyan.db}
+      - SECRET_KEY=${SECRET_KEY:-change-to-a-strong-random-secret-key-in-production}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
       - PORT=8000
       - HOST=0.0.0.0
     volumes:

@@ -1,6 +1,6 @@
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # User & Auth
 class UserRegisterRequest(BaseModel):
@@ -120,8 +120,10 @@ class CollegeListItem(BaseModel):
     college_code: str
     official_name: str
     district: str
+    address: Optional[str] = None
     college_type: str
     affiliation: str
+    official_website: Optional[str] = None
     nirf_rank: Optional[int] = None
     branches_count: int = 0
     min_govt_fee: Optional[float] = None
@@ -172,9 +174,72 @@ class SavedCollegeItem(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     conversation_id: str = "default"
+    language: str = "en"
 
 class ChatResponse(BaseModel):
     reply: str
     intent: str
+    source_mode: str = "database" # database, hybrid, general_ai
     grounded_data: Optional[dict] = None
     suggested_questions: List[str] = []
+
+
+class AIRecommendRequest(BaseModel):
+    prompt: str = ""
+    district: str = "All"
+    quota_type: str = "Any"  # Any, Government, COMEDK, SNQ, Management
+    category: str = "Not Specified"
+    kcet_rank: Optional[int] = Field(default=None, ge=1, le=500000)
+    comedk_rank: Optional[int] = Field(default=None, ge=1, le=500000)
+    jee_rank: Optional[int] = Field(default=None, ge=1, le=2000000)
+    use_max_fee: bool = True
+    max_fee: Optional[float] = Field(default=100000.0, ge=0)
+    top_n: int = Field(default=5, ge=1, le=15)
+    language: str = "en"
+
+    @field_validator("kcet_rank", "comedk_rank", "jee_rank", mode="before")
+    @classmethod
+    def _zero_rank_to_none(cls, v: Any) -> Optional[int]:
+        if v is None or v == "":
+            return None
+        iv = int(v)
+        return iv if iv > 0 else None
+
+
+class AIRecommendationCard(BaseModel):
+    rank_order: int
+    program_id: str  # Composite primary key e.g. E001_CS
+    college_id: int
+    college_code: str
+    college_name: str
+    district: str
+    college_type: str
+    branch_id: int
+    branch_code: str
+    branch_name: str
+    normalized_branch_name: str
+    tuition_fee: float
+    snq_fee: Optional[float] = None
+    private_fee: Optional[float] = None
+    total_annual_fee: float
+    quota_seats: int
+    snq_seats: int
+    closing_rank: Optional[float] = None
+    category_used: str
+    fit_score: int
+    confidence_label: str
+    explanation: str
+    data_source: str
+
+
+class AIRecommendResponse(BaseModel):
+    total_matched: int
+    returned_count: int
+    detected_branches: List[str]
+    prefer_low_fee: bool
+    prefer_snq: bool
+    applied_filters: Dict[str, Any] = {}
+    summary: str
+    model_used: str
+    groq_pydantic_validated: bool
+    recommendations: List[AIRecommendationCard]

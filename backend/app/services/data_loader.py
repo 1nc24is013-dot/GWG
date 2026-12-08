@@ -390,8 +390,10 @@ def init_database(db: Session, base_dir: str):
 
     # 4. Extract Cutoffs from KEA UGCET-2026 PDF
     pdf_paths = [
-        r"C:\Users\PC\.gemini\antigravity-ide\brain\8f2ef86e-fde7-4110-a7f4-b8088b8fa44a\.user_uploaded\media_1792649850999.pdf"
+        os.path.join(repo_root, "PROF_CODE_E_R_15072026english (1).pdf"),
     ]
+    if not os.path.exists(pdf_paths[0]):
+        pdf_paths = sorted(glob.glob(os.path.join(repo_root, "*.pdf")))
     total_cutoffs_inserted = 0
 
     for pdf_path in pdf_paths:
